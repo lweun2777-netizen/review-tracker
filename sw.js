@@ -1,5 +1,5 @@
 /* 체험단 노트 — offline-friendly service worker (network first, cache fallback) */
-var CACHE = 'review-tracker-v2';
+var CACHE = 'review-tracker-v3';
 var ASSETS = [
   './',
   './index.html',
@@ -36,15 +36,17 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
+  var isPage = req.mode === 'navigate';
+
   event.respondWith(
-    fetch(req).then(function (res) {
+    fetch(req, { cache: isPage ? 'no-cache' : 'default' }).then(function (res) {
       var copy = res.clone();
       caches.open(CACHE).then(function (cache) { cache.put(req, copy); }).catch(function () {});
       return res;
     }).catch(function () {
       return caches.match(req).then(function (hit) {
         if (hit) return hit;
-        if (req.mode === 'navigate') return caches.match('./index.html');
+        if (isPage) return caches.match('./index.html');
         return new Response('', { status: 504, statusText: 'Offline' });
       });
     })
