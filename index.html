@@ -726,6 +726,7 @@
     el.empty.hidden = hasItems;
     el.footnote.hidden = !hasItems;
     el.filters.hidden = !hasItems || !listMode;
+    el.list.hidden = !hasItems || !listMode;
     el.calendar.hidden = !hasItems || listMode;
     el.listhead.hidden = !hasItems || !listMode;
     el.noresult.hidden = true;
@@ -931,7 +932,7 @@
         + (cellDate === state.selectedDate ? ' is-sel' : '')
         + (cellDate === t ? ' is-today' : '');
 
-      var label = m + '월 ' + dayNum + '일';
+      var label = Number(cellDate.slice(5, 7)) + '월 ' + dayNum + '일';
       if (sum) label += ', 상품비 ' + won(sum.p) + ', 리뷰비 ' + won(sum.f) + ', ' + sum.n + '건';
 
       html += '<button class="' + cls + '" type="button" data-date="' + cellDate + '"'
