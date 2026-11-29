@@ -185,6 +185,10 @@
   .card:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px}
   .card__top{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .tag{font-size:11.5px;font-weight:800;color:#475569;background:#f1f5f9;border-radius:8px;padding:4px 8px;letter-spacing:-.01em;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag--pf{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;max-width:62%;background:var(--pb,#f1f5f9);color:var(--pt,#475569);letter-spacing:-.01em}
+  .tag__name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pfmk{flex:0 0 auto;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--pc,#475569);color:var(--mc,#fff);font-style:normal;font-size:10px;font-weight:900;line-height:1;letter-spacing:-.03em;-webkit-font-smoothing:antialiased}
+  .pfmk--ko{font-size:9.5px;letter-spacing:-.07em}
   .pill{font-size:11.5px;font-weight:800;border-radius:999px;padding:5px 10px;white-space:nowrap;flex:0 0 auto}
   .st-0{color:#b45309;background:#fff7ed}
   .st-1{color:#1d4ed8;background:#eff6ff}
@@ -297,6 +301,10 @@
   .chip.st2.is-on{border-color:#c4b5fd;background:#f5f3ff;color:#6d28d9;box-shadow:0 0 0 3px rgba(124,58,237,.12)}
   .chip.st3.is-on{border-color:#f9a8d4;background:#fdf2f8;color:#be185d;box-shadow:0 0 0 3px rgba(219,39,119,.12)}
   .chip.st4.is-on{border-color:#6ee7b7;background:#ecfdf5;color:#047857;box-shadow:0 0 0 3px rgba(5,150,105,.12)}
+  .chip--pf{display:inline-flex;align-items:center;gap:7px;padding:0 14px 0 8px}
+  .chip--pf .pfmk{width:22px;height:22px;font-size:11px}
+  .chip--pf .pfmk--ko{font-size:10.5px;letter-spacing:-.06em}
+  .chip--pf.is-on{border-color:var(--pc,#475569);background:var(--pb,#f1f5f9);color:var(--pt,#475569);box-shadow:0 0 0 3px var(--pr,rgba(15,23,42,.08))}
 
   /* ---------- backup ---------- */
   .bkinfo{background:#f7f9fd;border-radius:14px;padding:12px 14px;font-size:13px;color:var(--ink2);line-height:1.65;font-weight:600}
@@ -488,12 +496,7 @@
 
       <div class="field">
         <span class="field__label">플랫폼</span>
-        <div class="chips" id="platformChips" role="group" aria-label="플랫폼 선택">
-          <button class="chip" type="button" data-platform="쿠팡">쿠팡</button>
-          <button class="chip" type="button" data-platform="네이버">네이버</button>
-          <button class="chip" type="button" data-platform="무신사">무신사</button>
-          <button class="chip" type="button" data-platform="기타">기타</button>
-        </div>
+        <div class="chips" id="platformChips" role="group" aria-label="플랫폼 선택"></div>
         <input class="input" id="fPlatformCustom" type="text" maxlength="20" autocomplete="off" placeholder="직접 입력 (선택)" style="margin-top:8px" aria-label="플랫폼 직접 입력">
       </div>
 
@@ -609,7 +612,19 @@
 
   var STORAGE_KEY = 'review-tracker.v1';
   var STATUSES = ['배송전', '배송완료', '리뷰완료', '정산대기', '완료'];
-  var PLATFORMS = ['쿠팡', '네이버', '무신사', '기타'];
+  var PLATFORMS = ['쿠팡', '네이버', '무신사', '올리브영', '카카오톡', '지마켓', '토스', '컬리', '기타'];
+  /* 플랫폼별 브랜드 색: c=마크 원/테두리, b=배지 바탕, t=배지 글자(읽기 쉬운 같은 계열), mc=마크 글자, mk=마크 한 글자 */
+  var PLATFORM_STYLE = {
+    '쿠팡':    { c: '#e11d48', b: '#fff1f2', t: '#be123c', mc: '#fff', mk: 'C' },
+    '네이버':  { c: '#03c75a', b: '#ecfdf5', t: '#027a45', mc: '#fff', mk: 'N' },
+    '무신사':  { c: '#111827', b: '#f1f5f9', t: '#111827', mc: '#fff', mk: 'M' },
+    '올리브영': { c: '#65a30d', b: '#f7fee7', t: '#4d7c0f', mc: '#fff', mk: 'O' },
+    '카카오톡': { c: '#3c1e1e', b: '#fef08a', t: '#3c1e1e', mc: '#fef08a', mk: '톡' },
+    '지마켓':  { c: '#0284c7', b: '#f0f9ff', t: '#0369a1', mc: '#fff', mk: 'G' },
+    '토스':    { c: '#0064ff', b: '#eff6ff', t: '#0064ff', mc: '#fff', mk: 'T' },
+    '컬리':    { c: '#5f0080', b: '#faf5ff', t: '#5f0080', mc: '#fff', mk: 'K' }
+  };
+  var PLATFORM_FALLBACK = { c: '#475569', b: '#f1f5f9', t: '#475569', mc: '#fff', mk: '' };
   var nf = new Intl.NumberFormat('ko-KR');
 
   var el = {};
@@ -651,6 +666,31 @@
     return (i > -1 && i < STATUSES.length - 1) ? STATUSES[i + 1] : '';
   }
   function dateStr(y, m, d) { return y + '-' + pad2(m) + '-' + pad2(d); }
+
+  /* ---------- platform badge ---------- */
+  function platformStyle(name) {
+    return PLATFORM_STYLE[name] || PLATFORM_FALLBACK;
+  }
+  function tint(hex, a) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return 'rgba(71,85,105,' + a + ')';
+    return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + a + ')';
+  }
+  function platformVars(m) {
+    return '--pc:' + m.c + ';--pb:' + m.b + ';--pt:' + m.t + ';--mc:' + m.mc + ';--pr:' + tint(m.c, 0.16);
+  }
+  function markHTML(m, text) {
+    var mk = text == null ? m.mk : String(text);
+    return '<i class="pfmk' + (/[가-힣]/.test(mk) ? ' pfmk--ko' : '') + '" aria-hidden="true">' + esc(mk) + '</i>';
+  }
+  function platformBadgeHTML(name) {
+    var m = platformStyle(name);
+    var mk = m.mk || String(name).slice(0, 1);
+    return '<span class="tag tag--pf" style="' + platformVars(m) + '">'
+      + markHTML(m, mk)
+      + '<span class="tag__name">' + esc(name) + '</span>'
+      + '</span>';
+  }
 
   function sortItems(arr) {
     return arr.slice().sort(function (a, b) {
@@ -869,18 +909,26 @@
   }
 
   function renderPlatformSelect() {
-    var seen = {};
-    var extra = [];
-    for (var i = 0; i < state.items.length; i++) {
+    var counts = {};
+    var i;
+    for (i = 0; i < state.items.length; i++) {
       var p = state.items[i].platform;
-      if (p && !seen[p]) { seen[p] = true; extra.push(p); }
+      if (p) counts[p] = (counts[p] || 0) + 1;
+    }
+    var list = PLATFORMS.slice();
+    var extra = [];
+    for (var name in counts) {
+      if (counts.hasOwnProperty(name) && PLATFORMS.indexOf(name) === -1) extra.push(name);
     }
     extra.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
-    if (state.platform !== '전체' && !seen[state.platform]) state.platform = '전체';
+    list = list.concat(extra);
+    if (state.platform !== '전체' && !counts[state.platform]) state.platform = '전체';
 
     var html = '<option value="전체">전체 플랫폼</option>';
-    for (var j = 0; j < extra.length; j++) {
-      html += '<option value="' + esc(extra[j]) + '">' + esc(extra[j]) + '</option>';
+    for (i = 0; i < list.length; i++) {
+      var n = counts[list[i]] || 0;
+      html += '<option value="' + esc(list[i]) + '"' + (n ? '' : ' disabled') + '>'
+        + esc(list[i]) + (n ? ' (' + n + ')' : '') + '</option>';
     }
     el.platformFilter.innerHTML = html;
     el.platformFilter.value = state.platform;
@@ -921,7 +969,7 @@
 
     return '<article class="card' + (it.status === '완료' ? ' card--done' : '') + '" data-id="' + esc(it.id) + '" tabindex="0" role="button" aria-label="' + esc(it.name) + ' 수정하기">'
       + '<div class="card__top">'
-      + (it.platform ? '<span class="tag">' + esc(it.platform) + '</span>' : '<span></span>')
+      + (it.platform ? platformBadgeHTML(it.platform) : '<span></span>')
       + '<span class="pill st-' + si + '">' + esc(it.status) + '</span>'
       + '</div>'
       + '<h3 class="card__name">' + esc(it.name) + '</h3>'
@@ -1154,6 +1202,16 @@
   }
 
   /* ---------- item form ---------- */
+  function buildPlatformChips() {
+    var html = '';
+    for (var i = 0; i < PLATFORMS.length; i++) {
+      var p = PLATFORMS[i], m = platformStyle(p);
+      html += '<button class="chip chip--pf" type="button" data-platform="' + esc(p) + '" style="' + platformVars(m) + '" aria-pressed="false">'
+        + markHTML(m, m.mk || p.slice(0, 1)) + '<span>' + esc(p) + '</span></button>';
+    }
+    el.platformChips.innerHTML = html;
+  }
+
   function buildStatusChips() {
     var html = '';
     for (var i = 0; i < STATUSES.length; i++) {
@@ -1661,6 +1719,7 @@
 
   function init() {
     cache();
+    buildPlatformChips();
     buildStatusChips();
     bind();
     state.items = load();
