@@ -369,7 +369,7 @@
     <div class="sumbreak" id="sumBreak" hidden></div>
   </section>
 
-  <div class="viewtabs" id="viewTabs" role="group" aria-label="보기 방식" hidden>
+  <div class="viewtabs" id="viewTabs" role="group" aria-label="보기 방식">
     <button class="viewtab is-on" id="viewList" type="button" data-view="list" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>
       목록
@@ -726,26 +726,23 @@
     var hasItems = state.items.length > 0;
     var listMode = state.view !== 'calendar';
 
-    el.viewTabs.hidden = !hasItems;
-    el.empty.hidden = hasItems;
-    el.footnote.hidden = !hasItems;
+    el.viewTabs.hidden = false;
     el.filters.hidden = !hasItems || !listMode;
     el.list.hidden = !hasItems || !listMode;
-    el.calendar.hidden = !hasItems || listMode;
+    el.calendar.hidden = listMode;
     el.listhead.hidden = !hasItems || !listMode;
     el.noresult.hidden = true;
-
-    if (!hasItems) {
-      el.list.innerHTML = '';
-      el.listCount.textContent = '';
-      el.dayPanel.hidden = true;
-      el.calHint.hidden = true;
-      return;
-    }
+    el.empty.hidden = hasItems || !listMode;
+    el.footnote.hidden = !hasItems;
 
     if (listMode) {
       el.dayPanel.hidden = true;
       el.calHint.hidden = true;
+      if (!hasItems) {
+        el.list.innerHTML = '';
+        el.listCount.textContent = '';
+        return;
+      }
       renderTabs();
       renderPlatformSelect();
       renderList();
