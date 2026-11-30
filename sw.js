@@ -1,5 +1,5 @@
 /* 체험단 노트 — offline-friendly service worker (network first, cache fallback) */
-var CACHE = 'review-tracker-v8';
+var CACHE = 'review-tracker-v9';
 var ASSETS = [
   './',
   './index.html',
