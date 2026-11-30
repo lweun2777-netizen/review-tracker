@@ -449,7 +449,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path>
         </svg>
-        <input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="물건·셀러 검색" autocomplete="off" aria-label="검색">
+        <input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="물건·셀러·가격 (예: 25000)" autocomplete="off" aria-label="물건·셀러·가격 검색">
         <button class="search__clear" id="qClear" type="button" aria-label="검색어 지우기" hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
         </button>
@@ -491,7 +491,7 @@
 
   <div class="listhead" id="listhead" hidden>
     <span id="listCount"></span>
-    <span>구매일 최신순</span>
+    <span id="listSortNote">구매일 최신순</span>
   </div>
 
   <div class="list" id="list"></div>
@@ -731,6 +731,33 @@
   }
   function dateStr(y, m, d) { return y + '-' + pad2(m) + '-' + pad2(d); }
 
+  /* ---------- 가격 검색 ---------- */
+  /* 검색어에서 쉼표·원·공백을 빼면 숫자일 때 그 금액으로 검색합니다 (25000, 25,000, 25000원) */
+  function priceQuery(raw) {
+    var s = String(raw == null ? '' : raw).replace(/[,\s원₩]/g, '');
+    if (!/^[0-9]{1,9}$/.test(s)) return 0;
+    var n = parseInt(s, 10);
+    return n > 0 ? n : 0;
+  }
+  /* 검색 금액의 ±15%, 최소 ±2,000원까지 ‘비슷한 가격’으로 봅니다 */
+  function priceTolerance(n) {
+    return Math.max(2000, Math.round(n * 0.15));
+  }
+  /* 상품비·리뷰비·합계 중 검색 금액에 가장 가까운 값과의 차이. 범위 밖이면 -1 */
+  function priceMatch(it, target) {
+    var tol = priceTolerance(target);
+    var vals = [it.productPrice, it.reviewFee, it.productPrice + it.reviewFee];
+    var best = -1;
+    for (var i = 0; i < vals.length; i++) {
+      var v = Number(vals[i]) || 0;
+      if (v <= 0) continue;
+      var d = Math.abs(v - target);
+      if (d > tol) continue;
+      if (best < 0 || d < best) best = d;
+    }
+    return best;
+  }
+
   /* ---------- platform badge ---------- */
   function platformStyle(name) {
     return PLATFORM_STYLE[name] || PLATFORM_FALLBACK;
@@ -771,16 +798,19 @@
   }
 
   function sortByDate(arr) {
-    return arr.slice().sort(function (a, b) {
-      var da = itemDate(a), db = itemDate(b);
-      if (da !== db) {
-        if (!da) return 1;
-        if (!db) return -1;
-        return da < db ? 1 : -1;
-      }
-      if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
-      return (b.ts || 0) - (a.ts || 0);
-    });
+    return arr.slice().sort(cmpByDate);
+  }
+
+  /* 목록 순서: 구매 날짜 최신순 → 등록일 최신순 → 저장 시각 최신순 */
+  function cmpByDate(a, b) {
+    var da = itemDate(a), db = itemDate(b);
+    if (da !== db) {
+      if (!da) return 1;
+      if (!db) return -1;
+      return da < db ? 1 : -1;
+    }
+    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+    return (b.ts || 0) - (a.ts || 0);
   }
 
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1023,22 +1053,46 @@
     el.platformFilter.value = state.platform;
   }
 
+  /* 목록에 보일 항목. 숫자로만 된 검색어는 가격 검색으로 보고,
+     상품비·리뷰비·합계가 그 금액과 같거나 비슷한(±15%, 최소 ±2,000원) 항목을 모아
+     정확히 일치하는 항목부터 차이가 작은 순으로 정렬합니다. */
   function visibleItems() {
-    var q = String(state.query || '').trim().toLowerCase();
+    var raw = String(state.query == null ? '' : state.query).trim();
+    var q = raw.toLowerCase();
+    var target = priceQuery(raw);
     var scope = SCOPES[state.view];
-    var out = [];
+    var found = [];
+
     for (var i = 0; i < state.items.length; i++) {
       var it = state.items[i];
       if (scope && scope.indexOf(it.status) === -1) continue;
       if (state.filter !== '전체' && it.status !== state.filter) continue;
       if (state.platform !== '전체' && it.platform !== state.platform) continue;
+      if (target) {
+        var d = priceMatch(it, target);
+        if (d < 0) continue;
+        found.push({ it: it, d: d });
+        continue;
+      }
       if (q) {
         var hay = (it.name + ' ' + it.seller + ' ' + it.platform).toLowerCase();
         if (hay.indexOf(q) === -1) continue;
       }
-      out.push(it);
+      found.push({ it: it, d: -1 });
     }
-    return sortByDate(out);
+
+    if (target) {
+      found.sort(function (a, b) {
+        if (a.d !== b.d) return a.d - b.d;
+        return cmpByDate(a.it, b.it);
+      });
+    } else {
+      found.sort(function (a, b) { return cmpByDate(a.it, b.it); });
+    }
+
+    var items = [];
+    for (var k = 0; k < found.length; k++) items.push(found[k].it);
+    return { items: items, target: target, tol: target ? priceTolerance(target) : 0 };
   }
 
   function cardHTML(it) {
@@ -1212,7 +1266,8 @@
   }
 
   function renderList() {
-    var items = visibleItems();
+    var found = visibleItems();
+    var items = found.items;
     var hasItems = state.items.length > 0;
     var scope = SCOPES[state.view];
     var scopeAll = 0;
@@ -1229,9 +1284,16 @@
       return;
     }
 
-    el.listCount.innerHTML = items.length === scopeAll
-      ? '<b>' + scopeAll + '</b>개'
-      : '<b>' + items.length + '</b>개 / ' + (SCOPE_NAME[state.view] || '전체') + ' ' + scopeAll + '개';
+    if (found.target) {
+      /* 가격 검색일 때: 결과는 검색 금액과 가까운 순서라 날짜 묶음 없이 그대로 쫓아 보여 줍니다 */
+      el.listCount.innerHTML = '<b>' + items.length + '</b>개 · ' + won(found.target) + ' 근처';
+      el.listSortNote.textContent = '가격 가까운 순';
+    } else {
+      el.listCount.innerHTML = items.length === scopeAll
+        ? '<b>' + scopeAll + '</b>개'
+        : '<b>' + items.length + '</b>개 / ' + (SCOPE_NAME[state.view] || '전체') + ' ' + scopeAll + '개';
+      el.listSortNote.textContent = '구매일 최신순';
+    }
 
     if (!items.length) {
       el.list.innerHTML = '';
@@ -1239,6 +1301,13 @@
       return;
     }
     el.noresult.hidden = true;
+
+    if (found.target) {
+      var flat = '';
+      for (var f = 0; f < items.length; f++) flat += cardHTML(items[f]);
+      el.list.innerHTML = flat;
+      return;
+    }
 
     var html = '';
     var i = 0;
@@ -1261,9 +1330,12 @@
   function showScopeEmpty(nothingInScope) {
     var msg = el.noresult.querySelector('p');
     if (msg) {
+      var target = priceQuery(state.query);
       msg.textContent = nothingInScope
         ? (state.view === 'done' ? '아직 리뷰를 마친 체험단이 없어요' : '지금 리뷰할 체험단이 없어요')
-        : '조건에 맞는 체험단이 없어요';
+        : (target
+          ? won(target) + ' 근처(±' + won(priceTolerance(target)) + ')에 든 체험단이 없어요'
+          : '조건에 맞는 체험단이 없어요');
     }
     el.btnReset.hidden = !!nothingInScope;
     el.noresult.hidden = false;
@@ -1700,6 +1772,7 @@
     el.list = byId('list');
     el.listhead = byId('listhead');
     el.listCount = byId('listCount');
+    el.listSortNote = byId('listSortNote');
     el.empty = byId('empty');
     el.noresult = byId('noresult');
     el.footnote = byId('footnote');
