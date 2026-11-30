@@ -123,9 +123,15 @@
 
   /* ---------- view tabs ---------- */
   .viewtabs{display:flex;gap:4px;background:#e7ecf4;border-radius:15px;padding:4px;margin-top:12px}
-  .viewtab{flex:1 1 0;height:40px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:800;color:#64748b;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .viewtab{flex:1 1 0;min-width:0;height:40px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:800;color:#64748b;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap}
   .viewtab.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.16)}
-  .viewtab svg{width:15px;height:15px}
+  .viewtab svg{width:15px;height:15px;flex:0 0 auto}
+  .viewtab__n{font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;background:#d7e0ee;color:#51607a;line-height:1.5;font-variant-numeric:tabular-nums}
+  /* 리뷰 전 = 파랑, 리뷰 완료 = 분홍: 지금 어느 목록을 보는지 색으로도 구분합니다 */
+  .viewtab[data-view="pre"].is-on{background:#eff6ff;color:#1d4ed8;box-shadow:0 1px 3px rgba(29,78,216,.22)}
+  .viewtab[data-view="pre"].is-on .viewtab__n{background:#1d4ed8;color:#fff}
+  .viewtab[data-view="done"].is-on{background:#fdf2f8;color:#be185d;box-shadow:0 1px 3px rgba(190,24,93,.22)}
+  .viewtab[data-view="done"].is-on .viewtab__n{background:#be185d;color:#fff}
 
   /* ---------- calendar ---------- */
   .calendar{background:#fff;border:1px solid #edf0f6;border-radius:20px;box-shadow:var(--shadow);padding:12px 10px 11px;margin-top:12px}
@@ -353,6 +359,11 @@
   .toast__msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .toast__action{flex:0 0 auto;background:none;border:0;padding:4px 2px;color:#93c5fd;font-size:13.5px;font-weight:800;white-space:nowrap}
 
+  @media (max-width:379px){
+    .viewtab{font-size:13px;gap:4px}
+    .viewtab svg{display:none}
+    .viewtab__n{font-size:10.5px;padding:1px 5px}
+  }
   @media (max-width:359px){
     .sum__val{font-size:20px}
     .card{padding:12px}
@@ -415,9 +426,13 @@
   </section>
 
   <div class="viewtabs" id="viewTabs" role="group" aria-label="보기 방식">
-    <button class="viewtab is-on" id="viewList" type="button" data-view="list" aria-pressed="true">
+    <button class="viewtab is-on" id="viewPre" type="button" data-view="pre" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>
-      목록
+      리뷰 전<span class="viewtab__n" id="viewPreN">0</span>
+    </button>
+    <button class="viewtab" id="viewDone" type="button" data-view="done" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"></path></svg>
+      리뷰 완료<span class="viewtab__n" id="viewDoneN">0</span>
     </button>
     <button class="viewtab" id="viewCal" type="button" data-view="calendar" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="15" rx="3"></rect><path d="M3.5 10h17M8 3.5v4M16 3.5v4"></path></svg>
@@ -648,6 +663,9 @@
   var STORAGE_KEY = 'review-tracker.v1';
   /* 리뷰완료는 따로 두지 않아요: ‘리뷰완료 →’를 누르면 곧바로 정산대기로 넘어갑니다. */
   var STATUSES = ['배송전', '배송완료', '정산대기', '완료'];
+  /* 보기 탭별로 보이는 상태: 리뷰 전 = 배송전·배송완료, 리뷰 완료 = 정산대기·완료 */
+  var SCOPES = { pre: ['배송전', '배송완료'], done: ['정산대기', '완료'] };
+  var SCOPE_NAME = { pre: '리뷰 전', done: '리뷰 완료' };
   /* 예전에 저장한 ‘리뷰완료’ 항목은 불러올 때 정산대기로 옮깁니다. */
   var OLD_STATUS_MAP = { '리뷰완료': '정산대기' };
   var PLATFORMS = ['쿠팡', '네이버', '무신사', '올리브영', '카카오톡', '지마켓', '토스', '컬리', '기타'];
@@ -666,7 +684,7 @@
   var nf = new Intl.NumberFormat('ko-KR');
 
   var el = {};
-  var state = { items: [], filter: '전체', query: '', platform: '전체', view: 'list', selectedDate: '', calY: 0, calM: 0 };
+  var state = { items: [], filter: '전체', query: '', platform: '전체', view: 'pre', selectedDate: '', calY: 0, calM: 0 };
   var editingId = null;
   var formPlatform = '';
   var formStatus = '배송전';
@@ -897,11 +915,30 @@
   }
 
   function renderViewTabs() {
-    var listOn = state.view !== 'calendar';
-    el.viewList.classList.toggle('is-on', listOn);
-    el.viewCal.classList.toggle('is-on', !listOn);
-    el.viewList.setAttribute('aria-pressed', listOn ? 'true' : 'false');
-    el.viewCal.setAttribute('aria-pressed', listOn ? 'false' : 'true');
+    var preOn = state.view === 'pre';
+    var doneOn = state.view === 'done';
+    var calOn = state.view === 'calendar';
+    el.viewPre.classList.toggle('is-on', preOn);
+    el.viewDone.classList.toggle('is-on', doneOn);
+    el.viewCal.classList.toggle('is-on', calOn);
+    el.viewPre.setAttribute('aria-pressed', preOn ? 'true' : 'false');
+    el.viewDone.setAttribute('aria-pressed', doneOn ? 'true' : 'false');
+    el.viewCal.setAttribute('aria-pressed', calOn ? 'true' : 'false');
+
+    var n = scopeTotals();
+    el.viewPreN.textContent = String(n.pre);
+    el.viewDoneN.textContent = String(n.done);
+  }
+
+  /* 탭별 건수: 리뷰 전(배송전·배송완료), 리뷰 완료(정산대기·완료) */
+  function scopeTotals() {
+    var out = { pre: 0, done: 0 };
+    for (var i = 0; i < state.items.length; i++) {
+      var s = state.items[i].status;
+      if (SCOPES.pre.indexOf(s) > -1) out.pre++;
+      else if (SCOPES.done.indexOf(s) > -1) out.done++;
+    }
+    return out;
   }
 
   function renderSummary() {
@@ -931,19 +968,23 @@
   }
 
   function counts() {
-    var c = { '전체': state.items.length };
+    var c = { '전체': 0 };
+    var scope = SCOPES[state.view];
     for (var i = 0; i < STATUSES.length; i++) c[STATUSES[i]] = 0;
     for (var j = 0; j < state.items.length; j++) {
       var s = state.items[j].status;
+      if (scope && scope.indexOf(s) === -1) continue;
       if (c[s] === undefined) c[s] = 0;
       c[s]++;
+      c['전체']++;
     }
     return c;
   }
 
   function renderTabs() {
     var c = counts();
-    var list = ['전체'].concat(STATUSES);
+    var scope = SCOPES[state.view];
+    var list = ['전체'].concat(scope || STATUSES);
     var html = '';
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
@@ -981,9 +1022,11 @@
 
   function visibleItems() {
     var q = String(state.query || '').trim().toLowerCase();
+    var scope = SCOPES[state.view];
     var out = [];
     for (var i = 0; i < state.items.length; i++) {
       var it = state.items[i];
+      if (scope && scope.indexOf(it.status) === -1) continue;
       if (state.filter !== '전체' && it.status !== state.filter) continue;
       if (state.platform !== '전체' && it.platform !== state.platform) continue;
       if (q) {
@@ -1168,6 +1211,12 @@
   function renderList() {
     var items = visibleItems();
     var hasItems = state.items.length > 0;
+    var scope = SCOPES[state.view];
+    var scopeAll = 0;
+    var s;
+    if (scope) {
+      for (s = 0; s < state.items.length; s++) if (scope.indexOf(state.items[s].status) > -1) scopeAll++;
+    }
 
     el.listhead.hidden = !hasItems;
     if (!hasItems) {
@@ -1177,13 +1226,13 @@
       return;
     }
 
-    el.listCount.innerHTML = items.length === state.items.length
-      ? '<b>' + state.items.length + '</b>개'
-      : '<b>' + items.length + '</b>개 / 전체 ' + state.items.length + '개';
+    el.listCount.innerHTML = items.length === scopeAll
+      ? '<b>' + scopeAll + '</b>개'
+      : '<b>' + items.length + '</b>개 / ' + (SCOPE_NAME[state.view] || '전체') + ' ' + scopeAll + '개';
 
     if (!items.length) {
       el.list.innerHTML = '';
-      el.noresult.hidden = false;
+      showScopeEmpty(scopeAll === 0);
       return;
     }
     el.noresult.hidden = true;
@@ -1203,6 +1252,18 @@
       i = j;
     }
     el.list.innerHTML = html;
+  }
+
+  /* 목록이 비었을 때: 그 탭에 항목이 아예 없는지, 필터·검색에 걸린 건지 나눠서 안내 */
+  function showScopeEmpty(nothingInScope) {
+    var msg = el.noresult.querySelector('p');
+    if (msg) {
+      msg.textContent = nothingInScope
+        ? (state.view === 'done' ? '아직 리뷰를 마친 체험단이 없어요' : '지금 리뷰할 체험단이 없어요')
+        : '조건에 맞는 체험단이 없어요';
+    }
+    el.btnReset.hidden = !!nothingInScope;
+    el.noresult.hidden = false;
   }
 
   /* ---------- toast ---------- */
@@ -1375,6 +1436,11 @@
 
     save();
     closeAllSheets();
+    /* 저장한 항목의 상태가 지금 탭에 없으면 그 상태가 보이는 탭으로 데려갑니다 */
+    if (state.view !== 'calendar' && SCOPES[state.view] && SCOPES[state.view].indexOf(data.status) === -1) {
+      state.view = SCOPES.pre.indexOf(data.status) > -1 ? 'pre' : 'done';
+      if (state.filter !== '전체' && state.filter !== data.status) state.filter = '전체';
+    }
     render();
     showToast(editingId ? '수정했어요' : '저장했어요');
     editingId = null;
@@ -1393,13 +1459,15 @@
     if (!made) return;
     state.items.push(made);
     save();
-    /* 상태 필터에 걸려 새 복사본이 안 보이면 전체로 되돌려 바로 보이게 한다 */
-    if (state.view !== 'calendar' && state.filter !== '전체' && made.status !== state.filter) {
-      state.filter = '전체';
+    /* 복사본은 배송전이라 ‘리뷰 전’ 탭에 담깁니다. 다른 탭을 보고 있었으면 그 탭으로 옮겨 바로 보이게 합니다. */
+    if (state.view !== 'calendar') {
+      state.view = 'pre';
+      if (state.filter !== '전체' && made.status !== state.filter) state.filter = '전체';
     }
     render();
     markNewCard(made.id);
-    showToast('복사해서 추가했어요', '되돌리기', function () {
+    var note = state.view === 'calendar' ? '복사해서 추가했어요' : '복사해서 리뷰 전에 담았어요';
+    showToast(note, '되돌리기', function () {
       var i = state.items.indexOf(made);
       if (i < 0) return;
       state.items.splice(i, 1);
@@ -1455,7 +1523,10 @@
     it.updatedAt = Date.now();
     save();
     render();
-    showToast('‘' + it.name + '’ → ' + to, '되돌리기', function () {
+    var msg = (to === '정산대기')
+      ? '‘' + it.name + '’ 리뷰완료(정산대기)로 옮겼어요'
+      : '‘' + it.name + '’ → ' + to + '로 옮겼어요';
+    showToast(msg, '되돌리기', function () {
       var cur = find(id);
       if (!cur) return;
       cur.status = from;
@@ -1675,7 +1746,10 @@
     el.toastMsg = byId('toastMsg');
     el.toastAction = byId('toastAction');
     el.viewTabs = byId('viewTabs');
-    el.viewList = byId('viewList');
+    el.viewPre = byId('viewPre');
+    el.viewDone = byId('viewDone');
+    el.viewPreN = byId('viewPreN');
+    el.viewDoneN = byId('viewDoneN');
     el.viewCal = byId('viewCal');
     el.calendar = byId('calendar');
     el.calTitle = byId('calTitle');
@@ -1760,6 +1834,8 @@
       var v = b.getAttribute('data-view');
       if (v === state.view) return;
       state.view = v;
+      /* 탭을 바꾸면 그 탭에 없는 상태 필터는 풀어 줍니다 */
+      if (SCOPES[v] && state.filter !== '전체' && SCOPES[v].indexOf(state.filter) === -1) state.filter = '전체';
       if (v === 'calendar' && !state.selectedDate) {
         var now = new Date();
         state.calY = now.getFullYear();
