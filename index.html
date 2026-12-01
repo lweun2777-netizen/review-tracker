@@ -129,17 +129,17 @@
   .tab.is-on b{color:rgba(255,255,255,.78)}
 
   /* ---------- view tabs ---------- */
-  .viewtabs{display:flex;gap:4px;background:#FBE9F0;border-radius:15px;padding:4px;margin-top:12px}
+  .viewtabs{display:flex;gap:4px;background:#F4EDF1;border-radius:15px;padding:4px;margin-top:12px}
   .viewtab{flex:1 1 0;min-width:0;height:40px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:800;color:#8A7580;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap}
   .viewtab.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(122,60,84,.16)}
   .viewtab svg{width:15px;height:15px;flex:0 0 auto}
   .viewtab__n{font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;background:#F6DDE7;color:#8A6B78;line-height:1.5;font-variant-numeric:tabular-nums}
   /* 리뷰 전 = 핑크, 리뷰 완료 = 라벤더: 지금 어느 목록을 보는지 색으로도 구분합니다 */
-  .viewtab[data-view="pre"].is-on{background:#FFEAF1;color:#BE3A66;box-shadow:0 1px 3px rgba(190,58,102,.2)}
+  .viewtab[data-view="pre"].is-on{background:#FFE8F0;color:#BE3A66;box-shadow:inset 0 0 0 1px rgba(190,58,102,.28), 0 1px 3px rgba(190,58,102,.2)}
   .viewtab[data-view="pre"].is-on .viewtab__n{background:#BE3A66;color:#fff}
-  .viewtab[data-view="done"].is-on{background:#F2EDFC;color:#6B4FB8;box-shadow:0 1px 3px rgba(122,91,184,.22)}
+  .viewtab[data-view="done"].is-on{background:#F1EBFC;color:#6B4FB8;box-shadow:inset 0 0 0 1px rgba(107,79,184,.28), 0 1px 3px rgba(122,91,184,.22)}
   .viewtab[data-view="done"].is-on .viewtab__n{background:#6B4FB8;color:#fff}
-  .viewtab[data-view="calendar"].is-on{background:#fff;color:var(--pink-d);box-shadow:0 1px 3px rgba(229,104,143,.2)}
+  .viewtab[data-view="calendar"].is-on{background:#fff;color:var(--pink-d);box-shadow:inset 0 0 0 1px rgba(190,58,102,.18), 0 1px 3px rgba(190,58,102,.18)}
 
   /* ---------- calendar ---------- */
   .calendar{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:12px 10px 11px;margin-top:12px}
