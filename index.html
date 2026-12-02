@@ -1282,7 +1282,9 @@
       for (s = 0; s < state.items.length; s++) if (scope.indexOf(state.items[s].status) > -1) scopeAll++;
     }
 
-    el.listhead.hidden = !hasItems;
+    /* 위쪽 탭·필터에 이미 총개수가 있어, 보통 목록에서는 날짜 머리글만 보이게 총개수 줄을 감춥니다.
+       가격 검색은 날짜 묶음 없이 한 줄로 쫓아 보여 주니 그때만 'N개 · 금액 근처 / 가격 가까운 순' 줄을 남깁니다. */
+    el.listhead.hidden = !hasItems || !found.target;
     if (!hasItems) {
       el.list.innerHTML = '';
       el.listCount.textContent = '';
