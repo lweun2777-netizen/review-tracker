@@ -183,12 +183,14 @@
   .list{display:flex;flex-direction:column;gap:7px;padding-bottom:12px}
 
   /* ---------- date group header ---------- */
-  .datehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 2px 0;padding:0 0 5px;border-bottom:1px solid var(--line);min-width:0}
-  .datehead:first-child{margin-top:2px}
+  /* 날짜 묶음 경계: 앞 날짜 카드와 넉넉히 띄우고, 분홍빛 띠와 왼쪽 포인트 바로 구분합니다 */
+  .datehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:22px 0 8px;padding:7px 10px 7px 9px;border-radius:12px;background:linear-gradient(90deg,#FFE7F0 0%,#FFF3F8 76%,#FFF8FB 100%);border:1px solid #F6D3E2;box-shadow:0 1px 2px rgba(190,58,102,.05);min-width:0}
+  .datehead:first-child{margin-top:4px}
+  .datehead::before{content:"";flex:0 0 auto;width:3px;height:15px;border-radius:3px;background:linear-gradient(180deg,#F7A8C6,#E5688F)}
   .datehead__d{display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:12.5px;font-weight:800;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .datehead__d em{flex:0 0 auto;font-style:normal;font-size:10px;font-weight:800;color:var(--pink-d);background:var(--pink-soft);border-radius:6px;padding:1px 5px;letter-spacing:-.01em}
-  .datehead__side{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;font-weight:800;color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .datehead__side b{font-size:11px;font-weight:800;color:var(--ink2);background:#FBEBF1;border-radius:7px;padding:1px 6px}
+  .datehead__d em{flex:0 0 auto;font-style:normal;font-size:10px;font-weight:800;color:#fff;background:var(--pink);border-radius:6px;padding:1px 5px;letter-spacing:-.01em}
+  .datehead__side{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;font-weight:800;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .datehead__side b{font-size:11px;font-weight:800;color:var(--pink-d);background:#fff;border:1px solid #F5D2E1;border-radius:7px;padding:1px 6px}
   .datehead__side i{font-style:normal;color:var(--pink-d)}
   .card{
     position:relative;background:var(--card);border:1px solid var(--line);border-radius:15px;
