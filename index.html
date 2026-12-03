@@ -129,7 +129,7 @@
   .tab.is-on b{color:rgba(255,255,255,.78)}
 
   /* ---------- view tabs ---------- */
-  .viewtabs{display:flex;gap:4px;background:#F4EDF1;border-radius:15px;padding:4px;margin-top:12px}
+  .viewtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#F4EDF1;border-radius:15px;padding:4px;margin-top:12px}
   .viewtab{flex:1 1 0;min-width:0;height:40px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:800;color:#8A7580;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap}
   .viewtab.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(122,60,84,.16)}
   .viewtab svg{width:15px;height:15px;flex:0 0 auto}
@@ -139,6 +139,11 @@
   .viewtab[data-view="pre"].is-on .viewtab__n{background:#BE3A66;color:#fff}
   .viewtab[data-view="done"].is-on{background:#F1EBFC;color:#6B4FB8;box-shadow:inset 0 0 0 1px rgba(107,79,184,.28), 0 1px 3px rgba(122,91,184,.22)}
   .viewtab[data-view="done"].is-on .viewtab__n{background:#6B4FB8;color:#fff}
+  /* 정산까지 끝난 항목 = 그린: 리뷰 완료(라벤더)와 다른 칸임을 색으로도 구분합니다 */
+  .viewtab[data-view="settled"].is-on{background:#EDF7F2;color:#2F6B55;box-shadow:inset 0 0 0 1px rgba(61,129,104,.28), 0 1px 3px rgba(61,129,104,.2)}
+  .viewtab[data-view="settled"].is-on .viewtab__n{background:#3D8168;color:#fff}
+  /* 건수가 0인 배지는 흐리게: 정산될 게 없으면 숫자가 눈에 덜 띄게 */
+  .viewtab__n.is-zero{background:#F2EAEF;color:#BCA9B2}
   .viewtab[data-view="calendar"].is-on{background:#fff;color:var(--pink-d);box-shadow:inset 0 0 0 1px rgba(190,58,102,.18), 0 1px 3px rgba(190,58,102,.18)}
 
   /* ---------- calendar ---------- */
@@ -369,6 +374,10 @@
   .toast__msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .toast__action{flex:0 0 auto;background:none;border:0;padding:4px 2px;color:#F7A6C6;font-size:13.5px;font-weight:800;white-space:nowrap}
 
+  /* 보기 탭이 네 칸이라 좁은 화면에서는 두 줄(2×2)로 접어 넘치지 않게 합니다 */
+  @media (max-width:479px){
+    .viewtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   @media (max-width:379px){
     .viewtab{font-size:13px;gap:4px}
     .viewtab svg{display:none}
@@ -432,7 +441,7 @@
         <span class="sum__amt" id="sumSettleAmt">0원</span>
       </div>
       <div class="sum sum--done">
-        <span class="sum__label">완료</span>
+        <span class="sum__label">정산완료</span>
         <span class="sum__val" id="sumDone">0</span>
       </div>
     </div>
@@ -447,6 +456,10 @@
     <button class="viewtab" id="viewDone" type="button" data-view="done" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"></path></svg>
       리뷰 완료<span class="viewtab__n" id="viewDoneN">0</span>
+    </button>
+    <button class="viewtab" id="viewSettled" type="button" data-view="settled" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.3"></circle><path d="M8.4 12.2l2.4 2.4 4.8-5"></path></svg>
+      정산완료<span class="viewtab__n" id="viewSettledN">0</span>
     </button>
     <button class="viewtab" id="viewCal" type="button" data-view="calendar" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="15" rx="3"></rect><path d="M3.5 10h17M8 3.5v4M16 3.5v4"></path></svg>
@@ -677,9 +690,17 @@
   var STORAGE_KEY = 'review-tracker.v1';
   /* 리뷰완료는 따로 두지 않아요: ‘리뷰완료 →’를 누르면 곧바로 정산대기로 넘어갑니다. */
   var STATUSES = ['배송전', '배송완료', '정산대기', '완료'];
-  /* 보기 탭별로 보이는 상태: 리뷰 전 = 배송전·배송완료, 리뷰 완료 = 정산대기·완료 */
-  var SCOPES = { pre: ['배송전', '배송완료'], done: ['정산대기', '완료'] };
-  var SCOPE_NAME = { pre: '리뷰 전', done: '리뷰 완료' };
+  /* 보기 탭별로 보이는 상태: 리뷰 전 = 배송전·배송완료, 리뷰 완료 = 정산대기, 정산완료 = 완료
+     (정산까지 끝난 ‘완료’는 리뷰 완료 칸에 섞지 않고 정산완료 칸에 따로 모읍니다) */
+  var SCOPES = { pre: ['배송전', '배송완료'], done: ['정산대기'], settled: ['완료'] };
+  var SCOPE_NAME = { pre: '리뷰 전', done: '리뷰 완료', settled: '정산완료' };
+  /* 이 상태가 들어가는 보기 탭: 저장·상태 변경 뒤 그 항목이 보이는 탭으로 옮겨 갑니다 */
+  function viewForStatus(s) {
+    if (SCOPES.pre.indexOf(s) > -1) return 'pre';
+    if (SCOPES.done.indexOf(s) > -1) return 'done';
+    if (SCOPES.settled.indexOf(s) > -1) return 'settled';
+    return 'pre';
+  }
   /* 예전에 저장한 ‘리뷰완료’ 항목은 불러올 때 정산대기로 옮깁니다. */
   var OLD_STATUS_MAP = { '리뷰완료': '정산대기' };
   var PLATFORMS = ['쿠팡', '네이버', '무신사', '올리브영', '카카오톡', '지마켓', '토스', '컬리', '기타'];
@@ -961,26 +982,38 @@
   function renderViewTabs() {
     var preOn = state.view === 'pre';
     var doneOn = state.view === 'done';
+    var settledOn = state.view === 'settled';
     var calOn = state.view === 'calendar';
     el.viewPre.classList.toggle('is-on', preOn);
     el.viewDone.classList.toggle('is-on', doneOn);
+    el.viewSettled.classList.toggle('is-on', settledOn);
     el.viewCal.classList.toggle('is-on', calOn);
     el.viewPre.setAttribute('aria-pressed', preOn ? 'true' : 'false');
     el.viewDone.setAttribute('aria-pressed', doneOn ? 'true' : 'false');
+    el.viewSettled.setAttribute('aria-pressed', settledOn ? 'true' : 'false');
     el.viewCal.setAttribute('aria-pressed', calOn ? 'true' : 'false');
 
+    /* 탭 열 숫자: 리뷰 전 = 아직 리뷰 안 한 건, 리뷰 완료 = 정산될 건(정산대기만), 정산완료 = 정산 끝난 건 */
     var n = scopeTotals();
-    el.viewPreN.textContent = String(n.pre);
-    el.viewDoneN.textContent = String(n.done);
+    setBadge(el.viewPreN, n.pre);
+    setBadge(el.viewDoneN, n.done);
+    setBadge(el.viewSettledN, n.settled);
   }
 
-  /* 탭별 건수: 리뷰 전(배송전·배송완료), 리뷰 완료(정산대기·완료) */
+  /* 탭 숫자: 0이면 흐리게 해서 ‘정산될 게 없음’이 바로 보이게 */
+  function setBadge(node, n) {
+    node.textContent = String(n);
+    node.classList.toggle('is-zero', !n);
+  }
+
+  /* 탭별 건수: 리뷰 전(배송전·배송완료), 리뷰 완료(정산대기), 정산완료(완료) */
   function scopeTotals() {
-    var out = { pre: 0, done: 0 };
+    var out = { pre: 0, done: 0, settled: 0 };
     for (var i = 0; i < state.items.length; i++) {
       var s = state.items[i].status;
       if (SCOPES.pre.indexOf(s) > -1) out.pre++;
       else if (SCOPES.done.indexOf(s) > -1) out.done++;
+      else if (SCOPES.settled.indexOf(s) > -1) out.settled++;
     }
     return out;
   }
@@ -1027,8 +1060,12 @@
 
   function renderTabs() {
     var c = counts();
-    var scope = SCOPES[state.view];
-    var list = ['전체'].concat(scope || STATUSES);
+    var scope = SCOPES[state.view] || STATUSES;
+    /* 리뷰 완료·정산완료 탭은 한 상태만 보이는 탭이라 상태 필터(칸)를 숨깁니다 */
+    var oneStatus = scope.length < 2;
+    el.tabs.hidden = oneStatus;
+    if (oneStatus) { el.tabs.innerHTML = ''; return; }
+    var list = ['전체'].concat(scope);
     var html = '';
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
@@ -1285,8 +1322,11 @@
     }
 
     /* 위쪽 탭·필터에 이미 총개수가 있어, 보통 목록에서는 날짜 머리글만 보이게 총개수 줄을 감춥니다.
-       가격 검색은 날짜 묶음 없이 한 줄로 쫓아 보여 주니 그때만 'N개 · 금액 근처 / 가격 가까운 순' 줄을 남깁니다. */
-    el.listhead.hidden = !hasItems || !found.target;
+       가격 검색은 날짜 묶음 없이 한 줄로 쫓아 보여 주니 그때만 'N개 · 금액 근처 / 가격 가까운 순' 줄을 남깁니다.
+       리뷰 완료·정산완료 탭은 상태 필터가 없으니 ‘정산될 N건 · 금액’ 줄을 여기서 보여 줍니다. */
+    var splitView = (state.view === 'done' || state.view === 'settled');
+    var splitHead = splitView && !found.target && items.length && items.length === scopeAll;
+    el.listhead.hidden = !hasItems || (!found.target && !splitHead) || (!items.length && !found.target);
     if (!hasItems) {
       el.list.innerHTML = '';
       el.listCount.textContent = '';
@@ -1298,6 +1338,16 @@
       /* 가격 검색일 때: 결과는 검색 금액과 가까운 순서라 날짜 묶음 없이 그대로 쫓아 보여 줍니다 */
       el.listCount.innerHTML = '<b>' + items.length + '</b>개 · ' + won(found.target) + ' 근처';
       el.listSortNote.textContent = '가격 가까운 순';
+    } else if (splitHead) {
+      var sumProduct = 0, sumFee = 0;
+      for (var m = 0; m < items.length; m++) {
+        sumProduct += items[m].productPrice;
+        sumFee += items[m].reviewFee;
+      }
+      el.listCount.innerHTML = (state.view === 'done' ? '정산될 ' : '정산 끝난 ')
+        + '<b>' + items.length + '</b>건'
+        + (sumProduct + sumFee > 0 ? ' · <b>' + won(sumProduct + sumFee) + '</b>' : '');
+      el.listSortNote.textContent = '구매일 최신순';
     } else {
       el.listCount.innerHTML = items.length === scopeAll
         ? '<b>' + scopeAll + '</b>개'
@@ -1342,7 +1392,9 @@
     if (msg) {
       var target = priceQuery(state.query);
       msg.textContent = nothingInScope
-        ? (state.view === 'done' ? '아직 리뷰를 마친 체험단이 없어요' : '지금 리뷰할 체험단이 없어요')
+        ? (state.view === 'done' ? '아직 리뷰를 마친 체험단이 없어요'
+          : state.view === 'settled' ? '아직 정산이 끝난 체험단이 없어요'
+          : '지금 리뷰할 체험단이 없어요')
         : (target
           ? won(target) + ' 근처(±' + won(priceTolerance(target)) + ')에 든 체험단이 없어요'
           : '조건에 맞는 체험단이 없어요');
@@ -1523,7 +1575,7 @@
     closeAllSheets();
     /* 저장한 항목의 상태가 지금 탭에 없으면 그 상태가 보이는 탭으로 데려갑니다 */
     if (state.view !== 'calendar' && SCOPES[state.view] && SCOPES[state.view].indexOf(data.status) === -1) {
-      state.view = SCOPES.pre.indexOf(data.status) > -1 ? 'pre' : 'done';
+      state.view = viewForStatus(data.status);
       if (state.filter !== '전체' && state.filter !== data.status) state.filter = '전체';
     }
     render();
@@ -1610,7 +1662,9 @@
     render();
     var msg = (to === '정산대기')
       ? '‘' + it.name + '’ 리뷰완료(정산대기)로 옮겼어요'
-      : '‘' + it.name + '’ → ' + to + '로 옮겼어요';
+      : (to === '완료')
+        ? '‘' + it.name + '’ 정산완료 칸으로 옮겼어요'
+        : '‘' + it.name + '’ → ' + to + '로 옮겼어요';
     showToast(msg, '되돌리기', function () {
       var cur = find(id);
       if (!cur) return;
@@ -1836,6 +1890,8 @@
     el.viewDone = byId('viewDone');
     el.viewPreN = byId('viewPreN');
     el.viewDoneN = byId('viewDoneN');
+    el.viewSettled = byId('viewSettled');
+    el.viewSettledN = byId('viewSettledN');
     el.viewCal = byId('viewCal');
     el.calendar = byId('calendar');
     el.calTitle = byId('calTitle');
