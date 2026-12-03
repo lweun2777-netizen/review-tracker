@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>미리보기 준비</title>
+<script>
+(function () {
+  try {
+    if (location.search.indexOf('clear') > -1) {
+      localStorage.removeItem('review-tracker.v1');
+    } else {
+      function iso(off) {
+        var x = new Date(); x.setDate(x.getDate() - off);
+        return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+      }
+      function mk(i, name, platform, seller, p, f, status, off, memo) {
+        return {
+          id: 'preview-' + i, name: name, platform: platform, seller: seller,
+          productPrice: p, reviewFee: f, status: status,
+          purchaseDate: iso(off), createdAt: iso(off), memo: memo || '',
+          ts: Date.now() - i * 1000, updatedAt: 0
+        };
+      }
+      var items = [
+        mk(1, '무선 핸디 청소기', '쿠팡', '홈케어스토어', 39900, 15000, '정산대기', 2, '리뷰 마감 12/8'),
+        mk(2, '캐시미어 니트', '무신사', '', 59000, 20000, '정산대기', 4, ''),
+        mk(3, '프리미엄 홍삼 스틱', '네이버', '건강담스토어', 89000, 25000, '정산대기', 6, '정산일 12/10'),
+        mk(4, '니들 관절 영양제', '쿠팡', '', 28900, 10000, '완료', 9, ''),
+        mk(5, '비타민C 세럼', '올리브영', '', 32000, 12000, '완료', 11, ''),
+        mk(6, '호텔 수건 10장', '지마켓', '리빙마켓', 21500, 8000, '완료', 13, ''),
+        mk(7, '무선 휴대용 선풍기', '토스', '', 17900, 7000, '완료', 15, ''),
+        mk(8, '유기농 그래놀라', '컬리', '', 24800, 9000, '완료', 18, ''),
+        mk(9, '캡슐 커피 머신', '카카오톡', '', 129000, 30000, '배송전', 0, ''),
+        mk(10, '어린이 실내화', '무신사', '', 29000, 10000, '배송전', 1, ''),
+        mk(11, '고속 무선충전기', '쿠팡', '', 34900, 12000, '배송완료', 3, '')
+      ];
+      localStorage.setItem('review-tracker.v1', JSON.stringify({ app: '체험단 노트', version: 1, savedAt: new Date().toISOString(), items: items }));
+    }
+  } catch (e) {}
+  location.replace('./index.html' + (location.search.indexOf('clear') > -1 ? '?cleared=1' : '?preview=1'));
+})();
+</script>
