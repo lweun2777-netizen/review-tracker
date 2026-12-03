@@ -845,6 +845,26 @@
     return (b.ts || 0) - (a.ts || 0);
   }
 
+  /* 리뷰 완료 탭 순서: 유저가 리뷰완료(정산대기)를 누른 시각 최신순.
+     예전에 저장된 항목은 reviewedAt이 없으니 업데이트·등록 시각으로 대신하고, 같으면 구매일 순으로 잇습니다. */
+  function reviewedKey(it) {
+    return (it.reviewedAt || it.updatedAt || it.ts || 0);
+  }
+  function cmpByReviewed(a, b) {
+    var ka = reviewedKey(a), kb = reviewedKey(b);
+    if (ka !== kb) return kb - ka;
+    return cmpByDate(a, b);
+  }
+  /* 리뷰를 쓴 날짜(로컬 YYYY-MM-DD). 리뷰완료 시각이 없으면 구매일/등록일로 대신합니다. */
+  function reviewDate(it) {
+    var ms = reviewedKey(it);
+    if (ms > 0) {
+      var d = new Date(ms);
+      return dateStr(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    }
+    return itemDate(it);
+  }
+
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
   function fullDateLabel(d) {
@@ -916,7 +936,8 @@
       createdAt: created,
       memo: String(raw.memo == null ? '' : raw.memo).slice(0, 500),
       ts: Number(raw.ts) || Date.now(),
-      updatedAt: Number(raw.updatedAt) || 0
+      updatedAt: Number(raw.updatedAt) || 0,
+      reviewedAt: Number(raw.reviewedAt) || 0
     };
   }
 
@@ -1134,6 +1155,9 @@
         if (a.d !== b.d) return a.d - b.d;
         return cmpByDate(a.it, b.it);
       });
+    } else if (state.view === 'done') {
+      /* 리뷰 완료 탭은 최근에 리뷰완료를 누른 항목이 위로 */
+      found.sort(function (a, b) { return cmpByReviewed(a.it, b.it); });
     } else {
       found.sort(function (a, b) { return cmpByDate(a.it, b.it); });
     }
@@ -1325,6 +1349,8 @@
        가격 검색은 날짜 묶음 없이 한 줄로 쫓아 보여 주니 그때만 'N개 · 금액 근처 / 가격 가까운 순' 줄을 남깁니다.
        리뷰 완료·정산완료 탭은 상태 필터가 없으니 ‘정산될 N건 · 금액’ 줄을 여기서 보여 줍니다. */
     var splitView = (state.view === 'done' || state.view === 'settled');
+    /* 리뷰 완료 탭은 최근 리뷰순 한 줄기이므로 정렬은 리뷰 쓴 날짜 기준, 머리글도 그 날짜로 묶습니다 */
+    var recentView = (state.view === 'done' && !found.target);
     var splitHead = splitView && !found.target && items.length && items.length === scopeAll;
     el.listhead.hidden = !hasItems || (!found.target && !splitHead) || (!items.length && !found.target);
     if (!hasItems) {
@@ -1347,12 +1373,12 @@
       el.listCount.innerHTML = (state.view === 'done' ? '정산될 ' : '정산 끝난 ')
         + '<b>' + items.length + '</b>건'
         + (sumProduct + sumFee > 0 ? ' · <b>' + won(sumProduct + sumFee) + '</b>' : '');
-      el.listSortNote.textContent = '구매일 최신순';
+      el.listSortNote.textContent = recentView ? '최근 리뷰순' : '구매일 최신순';
     } else {
       el.listCount.innerHTML = items.length === scopeAll
         ? '<b>' + scopeAll + '</b>개'
         : '<b>' + items.length + '</b>개 / ' + (SCOPE_NAME[state.view] || '전체') + ' ' + scopeAll + '개';
-      el.listSortNote.textContent = '구매일 최신순';
+      el.listSortNote.textContent = recentView ? '최근 리뷰순' : '구매일 최신순';
     }
 
     if (!items.length) {
@@ -1366,6 +1392,26 @@
       var flat = '';
       for (var f = 0; f < items.length; f++) flat += cardHTML(items[f]);
       el.list.innerHTML = flat;
+      return;
+    }
+
+    if (recentView) {
+      /* 리뷰 완료 탭: 리뷰를 쓴 날짜별로 묶어서, 그날 쓴 것 안에서는 최근에 누른 항목이 위로 */
+      var rh = '';
+      var ri = 0;
+      while (ri < items.length) {
+        var rd = reviewDate(items[ri]);
+        var rj = ri, rp = 0, rf = 0;
+        while (rj < items.length && reviewDate(items[rj]) === rd) {
+          rp += items[rj].productPrice;
+          rf += items[rj].reviewFee;
+          rj++;
+        }
+        rh += dateHeadHTML(rd, rj - ri, rp, rf);
+        for (var rk = ri; rk < rj; rk++) rh += cardHTML(items[rk]);
+        ri = rj;
+      }
+      el.list.innerHTML = rh;
       return;
     }
 
@@ -1555,6 +1601,7 @@
         it.reviewFee = data.reviewFee;
         it.platform = data.platform;
         it.seller = data.seller;
+        if (data.status === '정산대기' && it.status !== '정산대기') it.reviewedAt = Date.now();
         it.status = data.status;
         it.purchaseDate = data.purchaseDate;
         it.createdAt = data.createdAt;
@@ -1566,7 +1613,8 @@
         id: uid(), name: data.name, productPrice: data.productPrice, reviewFee: data.reviewFee,
         platform: data.platform, seller: data.seller, status: data.status,
         purchaseDate: data.purchaseDate, createdAt: data.createdAt, memo: data.memo,
-        ts: Date.now(), updatedAt: Date.now()
+        ts: Date.now(), updatedAt: Date.now(),
+        reviewedAt: data.status === '정산대기' ? Date.now() : 0
       });
       if (made) state.items.unshift(made);
     }
@@ -1591,7 +1639,7 @@
       id: uid(), name: src.name, productPrice: src.productPrice, reviewFee: src.reviewFee,
       platform: src.platform, seller: src.seller, status: STATUSES[0],
       purchaseDate: src.purchaseDate, createdAt: src.createdAt, memo: src.memo,
-      ts: Date.now(), updatedAt: Date.now()
+      ts: Date.now(), updatedAt: Date.now(), reviewedAt: 0
     });
     if (!made) return;
     state.items.push(made);
@@ -1656,8 +1704,10 @@
     var it = find(id);
     if (!it || !to || it.status === to) return;
     var from = it.status;
+    var fromReviewed = it.reviewedAt || 0;
     it.status = to;
     it.updatedAt = Date.now();
+    if (to === '정산대기') it.reviewedAt = Date.now();
     save();
     render();
     var msg = (to === '정산대기')
@@ -1669,6 +1719,7 @@
       var cur = find(id);
       if (!cur) return;
       cur.status = from;
+      cur.reviewedAt = fromReviewed;
       save();
       render();
     });
