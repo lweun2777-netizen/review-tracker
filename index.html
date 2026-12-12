@@ -351,6 +351,14 @@
   .chip--pf .pfmk--ko{font-size:10.5px;letter-spacing:-.06em}
   .chip--pf.is-on{border-color:var(--pc,#475569);background:var(--pb,#f1f5f9);color:var(--pt,#475569);box-shadow:0 0 0 3px var(--pr,rgba(15,23,42,.08))}
 
+  /* 리뷰비 빠른 선택: 2열 .moneyform 균형을 건드리지 않게 금액 칸 아래에 따로 한 줄로 둡니다 */
+  .feepick{margin-top:10px}
+  .feepick__label{display:block;font-size:11.5px;font-weight:800;color:var(--ink3);margin:0 0 6px 3px}
+  .feepick__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .chip--fee{height:40px;padding:0 2px;border-radius:12px;font-size:13.5px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .chip--fee.is-on{border-color:#F2A7C2;background:var(--pink-soft);color:var(--pink-d);box-shadow:0 0 0 3px rgba(229,104,143,.14)}
+  .chip--fee:active{transform:scale(.97)}
+
   /* ---------- backup ---------- */
   .bkinfo{background:#FDF4F8;border-radius:14px;padding:12px 14px;font-size:13px;color:var(--ink2);line-height:1.65;font-weight:600}
   .bkinfo b{color:var(--ink)}
@@ -600,6 +608,10 @@
             </label>
           </div>
         </div>
+        <div class="feepick">
+          <span class="feepick__label" id="feePickLabel">리뷰비 빠른 선택</span>
+          <div class="feepick__grid" id="feeChips" role="group" aria-labelledby="feePickLabel"></div>
+        </div>
       </div>
 
       <div class="field">
@@ -704,6 +716,8 @@
   /* 예전에 저장한 ‘리뷰완료’ 항목은 불러올 때 정산대기로 옮깁니다. */
   var OLD_STATUS_MAP = { '리뷰완료': '정산대기' };
   var PLATFORMS = ['쿠팡', '네이버', '무신사', '올리브영', '카카오톡', '지마켓', '토스', '컬리', '기타'];
+  /* 리뷰비 빠른 선택 버튼 금액(원) */
+  var FEE_PRESETS = [500, 700, 1000, 1200, 1500, 2000];
   /* 플랫폼별 브랜드 색: c=마크 원/테두리, b=배지 바탕, t=배지 글자(읽기 쉬운 같은 계열), mc=마크 글자, mk=마크 한 글자 */
   var PLATFORM_STYLE = {
     '쿠팡':    { c: '#e11d48', b: '#fff1f2', t: '#be123c', mc: '#fff', mk: 'C' },
@@ -1555,6 +1569,26 @@
     }
   }
 
+  function buildFeeChips() {
+    var html = '';
+    for (var i = 0; i < FEE_PRESETS.length; i++) {
+      html += '<button class="chip chip--fee" type="button" data-fee="' + FEE_PRESETS[i] + '" aria-pressed="false">'
+        + nf.format(FEE_PRESETS[i]) + '</button>';
+    }
+    el.feeChips.innerHTML = html;
+  }
+
+  /* 입력 칸의 값과 같은 금액 버튼만 선택 상태로 둡니다. 직접 고쳐 써도 그때그때 맞춰집니다. */
+  function syncFeeChips() {
+    var v = digits(el.fFee.value);
+    var chips = el.feeChips.querySelectorAll('[data-fee]');
+    for (var i = 0; i < chips.length; i++) {
+      var on = v > 0 && parseInt(chips[i].getAttribute('data-fee'), 10) === v;
+      chips[i].classList.toggle('is-on', on);
+      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
   function syncPlatformChips() {
     var chips = el.platformChips.querySelectorAll('[data-platform]');
     for (var i = 0; i < chips.length; i++) {
@@ -1579,6 +1613,7 @@
     el.fSeller.value = it ? it.seller : '';
     el.fProduct.value = it ? moneyText(it.productPrice) : '';
     el.fFee.value = it ? moneyText(it.reviewFee) : '';
+    syncFeeChips();
     el.fMemo.value = it ? it.memo : '';
     el.fPurchase.value = it ? it.purchaseDate : today();
     el.fCreated.value = it ? it.createdAt : today();
@@ -1948,6 +1983,7 @@
     el.fPurchase = byId('fPurchase');
     el.fCreated = byId('fCreated');
     el.fPlatformCustom = byId('fPlatformCustom');
+    el.feeChips = byId('feeChips');
     el.platformChips = byId('platformChips');
     el.statusChips = byId('statusChips');
     el.errName = byId('errName');
@@ -2049,6 +2085,17 @@
     bindMoney(el.fProduct);
     bindMoney(el.fFee);
 
+    el.feeChips.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-fee]') : null;
+      if (!b) return;
+      var n = parseInt(b.getAttribute('data-fee'), 10) || 0;
+      /* 같은 금액을 한 번 더 누르면 해제, 아니면 그 금액을 입력 */
+      el.fFee.value = digits(el.fFee.value) === n ? '' : nf.format(n);
+      syncFeeChips();
+    });
+    /* 직접 숫자를 고쳐 쓸 때도 금액 버튼 선택 상태를 맞춥니다 */
+    el.fFee.addEventListener('input', syncFeeChips);
+
     el.list.addEventListener('click', onCardClick);
     el.list.addEventListener('keydown', onCardKey);
     el.dayList.addEventListener('click', onCardClick);
@@ -2142,6 +2189,7 @@
     cache();
     buildPlatformChips();
     buildStatusChips();
+    buildFeeChips();
     bind();
     state.items = load();
     if (migrated) { migrated = false; save(); }
