@@ -333,6 +333,7 @@
   .input::placeholder{color:#C3ABB5;font-weight:600}
   .field__err{display:block;color:#C93A57;font-size:12px;font-weight:800;margin-top:6px}
   .fieldrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fieldrow--one{grid-template-columns:1fr}
   .moneyform{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .moneyform__wrap{position:relative}
   .moneyform__wrap .input{padding-right:30px}
@@ -632,6 +633,21 @@
         </div>
       </div>
 
+      <!-- 리뷰완료(정산대기)·완료 항목만 보이는 날짜 칸. 순서가 맨 앞으로 튄 항목의 날짜를 직접 고칠 수 있습니다 -->
+      <div class="field" id="reviewFields" hidden>
+        <div class="fieldrow fieldrow--one" id="reviewRow">
+          <label id="fReviewedWrap">
+            <span class="field__label">리뷰 날짜</span>
+            <input class="input" id="fReviewed" type="date">
+          </label>
+          <label id="fSettledWrap" hidden>
+            <span class="field__label">정산 날짜</span>
+            <input class="input" id="fSettled" type="date">
+          </label>
+        </div>
+        <span class="sub" style="margin-top:6px">날짜를 바꾸면 그 날짜 묶음으로 옮겨져요</span>
+      </div>
+
       <label class="field">
         <span class="field__label">메모</span>
         <textarea class="input" id="fMemo" rows="3" maxlength="500" placeholder="리뷰 마감일, 정산 조건, 받은 날짜 등"></textarea>
@@ -737,6 +753,9 @@
   var editingId = null;
   var formPlatform = '';
   var formStatus = '배송전';
+  /* 수정 모달을 열 때의 리뷰·정산 날짜(YYYY-MM-DD). 날짜를 손대지 않으면 기존 시각을 그대로 지킵니다 */
+  var formReviewedInit = '';
+  var formSettledInit = '';
   var pendingImport = null;
   var toastTimer = null;
   var toastAction = null;
@@ -776,6 +795,24 @@
     return s === '정산대기' ? '리뷰완료' : s;
   }
   function dateStr(y, m, d) { return y + '-' + pad2(m) + '-' + pad2(d); }
+  /* 타임스탬프 → 로컬 YYYY-MM-DD */
+  function msToDateLocal(ms) {
+    if (!(ms > 0)) return '';
+    var d = new Date(ms);
+    return dateStr(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  /* YYYY-MM-DD → 로컬 타임스탬프. 기준 시각이 있으면 그 시·분·초를 살리고 날짜만 바꿉니다. */
+  function dateMsWithBase(dstr, baseMs) {
+    if (!isDate(dstr)) return baseMs || 0;
+    var p = dstr.split('-');
+    var y = Number(p[0]), m = Number(p[1]), dd = Number(p[2]);
+    if (baseMs > 0) {
+      var b = new Date(baseMs);
+      b.setFullYear(y, m - 1, dd);
+      return b.getTime();
+    }
+    return new Date(y, m - 1, dd, 12, 0, 0, 0).getTime();
+  }
 
   /* ---------- 가격 검색 ---------- */
   /* 검색어에서 쉼표·원·공백을 빼면 숫자일 때 그 금액으로 검색합니다 (25000, 25,000, 25000원) */
@@ -1569,6 +1606,28 @@
     }
   }
 
+  /* 상태에 따라 리뷰 날짜(정산대기·완료)와 정산 날짜(완료) 칸을 보여 줍니다 */
+  function syncReviewDateFields() {
+    var showReview = (formStatus === '정산대기' || formStatus === '완료');
+    var showSettled = (formStatus === '완료');
+    el.reviewFields.hidden = !showReview;
+    el.fSettledWrap.hidden = !showSettled;
+    el.reviewRow.classList.toggle('fieldrow--one', !showSettled);
+    if (showReview && !el.fReviewed.value) el.fReviewed.value = today();
+    if (showSettled && !el.fSettled.value) el.fSettled.value = today();
+  }
+
+  /* 상태 칩을 눌렀을 때: 리뷰·정산 단계로 새로 들어가면 그 날짜를 오늘로 채웁니다.
+     이미 그 단계였으면 저장된 날짜를 그대로 둡니다 */
+  function applyStatusChip(next) {
+    var prev = formStatus;
+    formStatus = next;
+    syncStatusChips();
+    if (prev !== '정산대기' && prev !== '완료' && (next === '정산대기' || next === '완료')) el.fReviewed.value = today();
+    if (prev !== '완료' && next === '완료') el.fSettled.value = today();
+    syncReviewDateFields();
+  }
+
   function buildFeeChips() {
     var html = '';
     for (var i = 0; i < FEE_PRESETS.length; i++) {
@@ -1628,8 +1687,16 @@
     }
     syncPlatformChips();
 
+    /* 리뷰·정산 날짜: 저장된 시각(없으면 예전 폴백 시각)의 날짜를 채워 두고,
+       사용자가 이 날짜를 바꾸지 않으면 시·분·초까지 그대로 지켜 목록 순서가 흔들리지 않게 합니다 */
+    formReviewedInit = it ? (msToDateLocal(it.reviewedAt || it.updatedAt || it.ts || 0) || itemDate(it)) : '';
+    formSettledInit = it ? (msToDateLocal(it.settledAt || it.updatedAt || it.ts || 0) || itemDate(it)) : '';
+    el.fReviewed.value = formReviewedInit;
+    el.fSettled.value = formSettledInit;
+
     formStatus = it ? it.status : '배송전';
     syncStatusChips();
+    syncReviewDateFields();
 
     openSheet(el.sheet);
   }
@@ -1659,13 +1726,49 @@
     if (editingId) {
       var it = find(editingId);
       if (it) {
+        var wasStatus = it.status;
+        var wasReviewed = (wasStatus === '정산대기' || wasStatus === '완료');
+        var wasSettled = (wasStatus === '완료');
+        var oldReviewed = it.reviewedAt || 0;
+        var oldSettled = it.settledAt || 0;
+        /* 예전 항목이 쓰던 정렬 폴백(업데이트·등록 시각). 이름만 고쳐도 이 값으로 순서를 붙잡아 둡니다 */
+        var oldFallback = it.updatedAt || it.ts || 0;
+        var rvDate = el.fReviewed.value;
+        var svDate = el.fSettled.value;
+
         it.name = data.name;
         it.productPrice = data.productPrice;
         it.reviewFee = data.reviewFee;
         it.platform = data.platform;
         it.seller = data.seller;
-        if (data.status === '정산대기' && it.status !== '정산대기') it.reviewedAt = Date.now();
-        if (data.status === '완료' && it.status !== '완료') it.settledAt = Date.now();
+
+        /* 리뷰 시각: 날짜를 그대로 두면 기존 시각(예전 항목은 폴백 시각)을 지키고,
+           날짜를 직접 바꿨을 때만 그 날짜로 옮깁니다. 새로 정산대기·완료가 되면 지금 시각입니다 */
+        if (data.status === '정산대기' || data.status === '완료') {
+          if (wasReviewed && rvDate === formReviewedInit) {
+            it.reviewedAt = oldReviewed || oldFallback || Date.now();
+          } else if (isDate(rvDate)) {
+            it.reviewedAt = dateMsWithBase(rvDate, wasReviewed ? (oldReviewed || oldFallback) : Date.now());
+          } else {
+            it.reviewedAt = oldReviewed || oldFallback || Date.now();
+          }
+        } else {
+          it.reviewedAt = 0;
+        }
+
+        /* 정산 시각도 같은 규칙 */
+        if (data.status === '완료') {
+          if (wasSettled && svDate === formSettledInit) {
+            it.settledAt = oldSettled || oldFallback || Date.now();
+          } else if (isDate(svDate)) {
+            it.settledAt = dateMsWithBase(svDate, wasSettled ? (oldSettled || oldFallback) : Date.now());
+          } else {
+            it.settledAt = oldSettled || oldFallback || Date.now();
+          }
+        } else {
+          it.settledAt = 0;
+        }
+
         it.status = data.status;
         it.purchaseDate = data.purchaseDate;
         it.createdAt = data.createdAt;
@@ -1673,13 +1776,14 @@
         it.updatedAt = Date.now();
       }
     } else {
+      var madeNow = Date.now();
       var made = normalize({
         id: uid(), name: data.name, productPrice: data.productPrice, reviewFee: data.reviewFee,
         platform: data.platform, seller: data.seller, status: data.status,
         purchaseDate: data.purchaseDate, createdAt: data.createdAt, memo: data.memo,
-        ts: Date.now(), updatedAt: Date.now(),
-        reviewedAt: data.status === '정산대기' ? Date.now() : 0,
-        settledAt: data.status === '완료' ? Date.now() : 0
+        ts: madeNow, updatedAt: madeNow,
+        reviewedAt: (data.status === '정산대기' || data.status === '완료') ? dateMsWithBase(el.fReviewed.value, madeNow) : 0,
+        settledAt: data.status === '완료' ? dateMsWithBase(el.fSettled.value, madeNow) : 0
       });
       if (made) state.items.unshift(made);
     }
@@ -1772,9 +1876,20 @@
     var fromReviewed = it.reviewedAt || 0;
     var fromSettled = it.settledAt || 0;
     it.status = to;
+    /* 처음 그 단계로 갈 때만 지금 시각을 찍습니다. 이미 마친 항목의 시각은 지켜 순서가 튀지 않게 합니다 */
+    if (to === '정산대기') {
+      if (!it.reviewedAt) it.reviewedAt = Date.now();
+      it.settledAt = 0;
+    }
+    if (to === '완료') {
+      if (!it.settledAt) it.settledAt = Date.now();
+      if (!it.reviewedAt) it.reviewedAt = it.updatedAt || it.ts || Date.now();
+    }
+    if (to === '배송전' || to === '배송완료') {
+      it.reviewedAt = 0;
+      it.settledAt = 0;
+    }
     it.updatedAt = Date.now();
-    if (to === '정산대기') it.reviewedAt = Date.now();
-    if (to === '완료') it.settledAt = Date.now();
     save();
     render();
     var msg = (to === '정산대기')
@@ -1982,6 +2097,11 @@
     el.fMemo = byId('fMemo');
     el.fPurchase = byId('fPurchase');
     el.fCreated = byId('fCreated');
+    el.reviewFields = byId('reviewFields');
+    el.reviewRow = byId('reviewRow');
+    el.fReviewed = byId('fReviewed');
+    el.fSettled = byId('fSettled');
+    el.fSettledWrap = byId('fSettledWrap');
     el.fPlatformCustom = byId('fPlatformCustom');
     el.feeChips = byId('feeChips');
     el.platformChips = byId('platformChips');
@@ -2072,8 +2192,7 @@
     el.statusChips.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-status]') : null;
       if (!b) return;
-      formStatus = b.getAttribute('data-status');
-      syncStatusChips();
+      applyStatusChip(b.getAttribute('data-status'));
     });
 
     function bindMoney(input) {
