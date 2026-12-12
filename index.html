@@ -756,6 +756,9 @@
   /* 수정 모달을 열 때의 리뷰·정산 날짜(YYYY-MM-DD). 날짜를 손대지 않으면 기존 시각을 그대로 지킵니다 */
   var formReviewedInit = '';
   var formSettledInit = '';
+  /* 항목에 진짜 리뷰·정산 시각이 있었는지. 없던 항목이 그 단계로 들어가면 오늘로 채웁니다 */
+  var formHadReviewed = false;
+  var formHadSettled = false;
   var pendingImport = null;
   var toastTimer = null;
   var toastAction = null;
@@ -1623,8 +1626,8 @@
     var prev = formStatus;
     formStatus = next;
     syncStatusChips();
-    if (prev !== '정산대기' && prev !== '완료' && (next === '정산대기' || next === '완료')) el.fReviewed.value = today();
-    if (prev !== '완료' && next === '완료') el.fSettled.value = today();
+    if (prev !== '정산대기' && prev !== '완료' && (next === '정산대기' || next === '완료') && !formHadReviewed) el.fReviewed.value = today();
+    if (prev !== '완료' && next === '완료' && !formHadSettled) el.fSettled.value = today();
     syncReviewDateFields();
   }
 
@@ -1691,6 +1694,8 @@
        사용자가 이 날짜를 바꾸지 않으면 시·분·초까지 그대로 지켜 목록 순서가 흔들리지 않게 합니다 */
     formReviewedInit = it ? (msToDateLocal(it.reviewedAt || it.updatedAt || it.ts || 0) || itemDate(it)) : '';
     formSettledInit = it ? (msToDateLocal(it.settledAt || it.updatedAt || it.ts || 0) || itemDate(it)) : '';
+    formHadReviewed = !!(it && (it.reviewedAt > 0 || it.status === '정산대기' || it.status === '완료'));
+    formHadSettled = !!(it && (it.settledAt > 0 || it.status === '완료'));
     el.fReviewed.value = formReviewedInit;
     el.fSettled.value = formSettledInit;
 
