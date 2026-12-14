@@ -359,13 +359,13 @@
     padding:0 30px 0 12px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
     text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
   }
-  .moneyform__wrap i.moneysel__arrow{font-size:11px;line-height:1;font-weight:800}
+  .moneyform__wrap i.moneysel__arrow{font-size:12px;line-height:1;font-weight:800;color:#8C7480}
   /* 직접 입력 모드: 숫자 칸 + 목록으로 돌아가는 작은 버튼 */
   .feecustom{display:flex;align-items:stretch;gap:6px;min-width:0}
   .feecustom .moneyform__wrap{flex:1 1 auto;min-width:0}
   .feeback{
-    flex:0 0 auto;width:38px;border:1px solid var(--line);border-radius:13px;background:#FDF4F8;
-    color:var(--ink2);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;
+    flex:0 0 auto;width:40px;border:1px solid #F3C9D9;border-radius:13px;background:#FDF4F8;
+    color:var(--ink2);font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;
     padding:0;-webkit-appearance:none;appearance:none;
   }
   .feeback:active{background:#F9E3EC;transform:scale(.97)}
@@ -2288,6 +2288,8 @@
       }
       feeLastPreset = parseInt(v, 10) || 0;
       el.fFee.value = '';
+      /* 목록에 임시로 끼워 둔 금액 항목은 다른 금액을 고르면 정리합니다 */
+      clearDynFeeOption();
       setFeeMode('preset', false);
     });
     /* 직접 입력하다가 목록으로 돌아가는 작은 버튼 */
