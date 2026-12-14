@@ -352,13 +352,23 @@
   .chip--pf .pfmk--ko{font-size:10.5px;letter-spacing:-.06em}
   .chip--pf.is-on{border-color:var(--pc,#475569);background:var(--pb,#f1f5f9);color:var(--pt,#475569);box-shadow:0 0 0 3px var(--pr,rgba(15,23,42,.08))}
 
-  /* 리뷰비 빠른 선택: 2열 .moneyform 균형을 건드리지 않게 금액 칸 아래에 따로 한 줄로 둡니다 */
-  .feepick{margin-top:10px}
-  .feepick__label{display:block;font-size:11.5px;font-weight:800;color:var(--ink3);margin:0 0 6px 3px}
-  .feepick__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .chip--fee{height:40px;padding:0 2px;border-radius:12px;font-size:13.5px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-  .chip--fee.is-on{border-color:#F2A7C2;background:var(--pink-soft);color:var(--pink-d);box-shadow:0 0 0 3px rgba(229,104,143,.14)}
-  .chip--fee:active{transform:scale(.97)}
+  /* 리뷰비: 칸 자체가 선택 칸(select)이고, '직접 입력'을 고르면 그 자리에서 숫자 칸으로 바뀝니다.
+     상품비 칸과 높이·테두리·둥근 모서리·글자 크기를 맞춰 나란히 있어도 어색하지 않게 합니다 */
+  .feecell{min-width:0}
+  .moneysel{
+    padding:0 30px 0 12px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+    text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
+  }
+  .moneyform__wrap i.moneysel__arrow{font-size:11px;line-height:1;font-weight:800}
+  /* 직접 입력 모드: 숫자 칸 + 목록으로 돌아가는 작은 버튼 */
+  .feecustom{display:flex;align-items:stretch;gap:6px;min-width:0}
+  .feecustom .moneyform__wrap{flex:1 1 auto;min-width:0}
+  .feeback{
+    flex:0 0 auto;width:38px;border:1px solid var(--line);border-radius:13px;background:#FDF4F8;
+    color:var(--ink2);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;
+    padding:0;-webkit-appearance:none;appearance:none;
+  }
+  .feeback:active{background:#F9E3EC;transform:scale(.97)}
 
   /* ---------- backup ---------- */
   .bkinfo{background:#FDF4F8;border-radius:14px;padding:12px 14px;font-size:13px;color:var(--ink2);line-height:1.65;font-weight:600}
@@ -601,17 +611,20 @@
               <i>원</i>
             </label>
           </div>
-          <div>
+          <div class="feecell">
             <span class="sub">리뷰비</span>
-            <label class="moneyform__wrap">
-              <input class="input" id="fFee" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="리뷰비">
-              <i>원</i>
-            </label>
+            <div class="moneyform__wrap" id="feePresetWrap">
+              <select class="input moneysel" id="fFeeSelect" aria-label="리뷰비 선택"></select>
+              <i class="moneysel__arrow" aria-hidden="true">▾</i>
+            </div>
+            <div class="feecustom" id="feeCustomWrap" hidden>
+              <label class="moneyform__wrap">
+                <input class="input" id="fFee" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="리뷰비 직접 입력">
+                <i>원</i>
+              </label>
+              <button class="feeback" id="feeBack" type="button" aria-label="리뷰비 목록에서 고르기" title="목록에서 고르기">▾</button>
+            </div>
           </div>
-        </div>
-        <div class="feepick">
-          <span class="feepick__label" id="feePickLabel">리뷰비 빠른 선택</span>
-          <div class="feepick__grid" id="feeChips" role="group" aria-labelledby="feePickLabel"></div>
         </div>
       </div>
 
@@ -732,8 +745,9 @@
   /* 예전에 저장한 ‘리뷰완료’ 항목은 불러올 때 정산대기로 옮깁니다. */
   var OLD_STATUS_MAP = { '리뷰완료': '정산대기' };
   var PLATFORMS = ['쿠팡', '네이버', '무신사', '올리브영', '카카오톡', '지마켓', '토스', '컬리', '기타'];
-  /* 리뷰비 빠른 선택 버튼 금액(원) */
-  var FEE_PRESETS = [500, 700, 1000, 1200, 1500, 2000];
+  /* 리뷰비 선택 금액(원). 칸 자체가 <select>이고, '직접 입력'을 고르면 숫자 칸으로 바뀝니다 */
+  var FEE_OPTIONS = [0, 500, 700, 1000, 1200, 1500, 2000];
+  var FEE_CUSTOM = 'custom';
   /* 플랫폼별 브랜드 색: c=마크 원/테두리, b=배지 바탕, t=배지 글자(읽기 쉬운 같은 계열), mc=마크 글자, mk=마크 한 글자 */
   var PLATFORM_STYLE = {
     '쿠팡':    { c: '#e11d48', b: '#fff1f2', t: '#be123c', mc: '#fff', mk: 'C' },
@@ -759,6 +773,10 @@
   /* 항목에 진짜 리뷰·정산 시각이 있었는지. 없던 항목이 그 단계로 들어가면 오늘로 채웁니다 */
   var formHadReviewed = false;
   var formHadSettled = false;
+  /* 리뷰비 칸 모드: 'preset'(목록에서 선택) / 'custom'(직접 입력) */
+  var feeMode = 'preset';
+  /* 목록에서 마지막으로 고른 금액: '직접 입력'으로 넘어갈 때 미리 채워 둡니다 */
+  var feeLastPreset = 0;
   var pendingImport = null;
   var toastTimer = null;
   var toastAction = null;
@@ -1631,24 +1649,74 @@
     syncReviewDateFields();
   }
 
-  function buildFeeChips() {
+  /* 리뷰비 선택 목록: 0원 + 500~2,000원 + 직접 입력 */
+  function buildFeeOptions() {
     var html = '';
-    for (var i = 0; i < FEE_PRESETS.length; i++) {
-      html += '<button class="chip chip--fee" type="button" data-fee="' + FEE_PRESETS[i] + '" aria-pressed="false">'
-        + nf.format(FEE_PRESETS[i]) + '</button>';
+    for (var i = 0; i < FEE_OPTIONS.length; i++) {
+      var n = FEE_OPTIONS[i];
+      html += '<option value="' + n + '">' + (n ? nf.format(n) + '원' : '0원') + '</option>';
     }
-    el.feeChips.innerHTML = html;
+    html += '<option value="' + FEE_CUSTOM + '">직접 입력</option>';
+    el.fFeeSelect.innerHTML = html;
   }
 
-  /* 입력 칸의 값과 같은 금액 버튼만 선택 상태로 둡니다. 직접 고쳐 써도 그때그때 맞춰집니다. */
-  function syncFeeChips() {
-    var v = digits(el.fFee.value);
-    var chips = el.feeChips.querySelectorAll('[data-fee]');
-    for (var i = 0; i < chips.length; i++) {
-      var on = v > 0 && parseInt(chips[i].getAttribute('data-fee'), 10) === v;
-      chips[i].classList.toggle('is-on', on);
-      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  function isFeeOption(n) { return FEE_OPTIONS.indexOf(n) > -1; }
+
+  /* 목록으로 돌아가면서 지난번에 끼워 둔 '직접 입력' 금액 항목을 정리합니다 */
+  function clearDynFeeOption() {
+    var dyn = el.fFeeSelect.querySelectorAll('[data-dyn]');
+    for (var i = 0; i < dyn.length; i++) dyn[i].parentNode.removeChild(dyn[i]);
+  }
+
+  /* 선택 칸과 직접 입력 칸 중 하나만 보이게 바꿉니다 */
+  function setFeeMode(mode, focusInput) {
+    feeMode = (mode === 'custom') ? 'custom' : 'preset';
+    var custom = (feeMode === 'custom');
+    el.feePresetWrap.hidden = custom;
+    el.feeCustomWrap.hidden = !custom;
+    if (custom && focusInput) { try { el.fFee.focus(); } catch (e) {} }
+  }
+
+  /* 저장된 금액을 칸에 반영: 목록에 있는 금액이면 그 금액이 선택된 채로,
+     그 밖의 금액(3,000원 등)이면 직접 입력 칸에 숫자가 채워진 채로 열립니다 */
+  function setFee(n) {
+    n = Number(n) || 0;
+    feeLastPreset = n;
+    clearDynFeeOption();
+    if (isFeeOption(n)) {
+      el.fFeeSelect.value = String(n);
+      el.fFee.value = '';
+      setFeeMode('preset', false);
+      return;
     }
+    el.fFeeSelect.value = FEE_CUSTOM;
+    el.fFee.value = n ? nf.format(n) : '';
+    setFeeMode(n > 0 ? 'custom' : 'preset', false);
+  }
+
+  /* 직접 입력 칸에서 목록으로 돌아가기: 친 금액이 목록에 있으면 그 금액을 고른 상태로,
+     아니면 그 금액을 목록 맨 끝(직접 입력 앞)에 임시 항목으로 보여 줍니다 */
+  function backToFeeList() {
+    var n = digits(el.fFee.value);
+    clearDynFeeOption();
+    feeLastPreset = n;
+    if (!isFeeOption(n) && n > 0) {
+      var o = document.createElement('option');
+      o.value = String(n);
+      o.textContent = nf.format(n) + '원';
+      o.setAttribute('data-dyn', '1');
+      el.fFeeSelect.insertBefore(o, el.fFeeSelect.querySelector('option[value="' + FEE_CUSTOM + '"]'));
+    }
+    el.fFeeSelect.value = String(n > 0 ? n : 0);
+    el.fFee.value = '';
+    setFeeMode('preset', false);
+  }
+
+  /* 지금 화면 상태(목록 선택 / 직접 입력)에서 실제 리뷰비 숫자를 꺼냅니다 */
+  function feeValue() {
+    if (feeMode === 'custom') return digits(el.fFee.value);
+    var v = el.fFeeSelect.value;
+    return v === FEE_CUSTOM ? 0 : (parseInt(v, 10) || 0);
   }
 
   function syncPlatformChips() {
@@ -1674,8 +1742,7 @@
     el.fName.value = it ? it.name : '';
     el.fSeller.value = it ? it.seller : '';
     el.fProduct.value = it ? moneyText(it.productPrice) : '';
-    el.fFee.value = it ? moneyText(it.reviewFee) : '';
-    syncFeeChips();
+    setFee(it ? it.reviewFee : 0);
     el.fMemo.value = it ? it.memo : '';
     el.fPurchase.value = it ? it.purchaseDate : today();
     el.fCreated.value = it ? it.createdAt : today();
@@ -1719,7 +1786,7 @@
     var data = {
       name: name,
       productPrice: digits(el.fProduct.value),
-      reviewFee: digits(el.fFee.value),
+      reviewFee: feeValue(),
       platform: platform,
       seller: el.fSeller.value.trim(),
       status: formStatus,
@@ -2099,6 +2166,10 @@
     el.fSeller = byId('fSeller');
     el.fProduct = byId('fProduct');
     el.fFee = byId('fFee');
+    el.fFeeSelect = byId('fFeeSelect');
+    el.feePresetWrap = byId('feePresetWrap');
+    el.feeCustomWrap = byId('feeCustomWrap');
+    el.feeBack = byId('feeBack');
     el.fMemo = byId('fMemo');
     el.fPurchase = byId('fPurchase');
     el.fCreated = byId('fCreated');
@@ -2108,7 +2179,6 @@
     el.fSettled = byId('fSettled');
     el.fSettledWrap = byId('fSettledWrap');
     el.fPlatformCustom = byId('fPlatformCustom');
-    el.feeChips = byId('feeChips');
     el.platformChips = byId('platformChips');
     el.statusChips = byId('statusChips');
     el.errName = byId('errName');
@@ -2207,18 +2277,22 @@
       });
     }
     bindMoney(el.fProduct);
-    bindMoney(el.fFee);
 
-    el.feeChips.addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-fee]') : null;
-      if (!b) return;
-      var n = parseInt(b.getAttribute('data-fee'), 10) || 0;
-      /* 같은 금액을 한 번 더 누르면 해제, 아니면 그 금액을 입력 */
-      el.fFee.value = digits(el.fFee.value) === n ? '' : nf.format(n);
-      syncFeeChips();
+    /* 리뷰비 목록에서 고르기: '직접 입력'을 고르면 숫자 칸으로 바뀌고 바로 입력할 수 있게 포커스를 줍니다 */
+    el.fFeeSelect.addEventListener('change', function () {
+      var v = el.fFeeSelect.value;
+      if (v === FEE_CUSTOM) {
+        el.fFee.value = feeLastPreset ? nf.format(feeLastPreset) : '';
+        setFeeMode('custom', true);
+        return;
+      }
+      feeLastPreset = parseInt(v, 10) || 0;
+      el.fFee.value = '';
+      setFeeMode('preset', false);
     });
-    /* 직접 숫자를 고쳐 쓸 때도 금액 버튼 선택 상태를 맞춥니다 */
-    el.fFee.addEventListener('input', syncFeeChips);
+    /* 직접 입력하다가 목록으로 돌아가는 작은 버튼 */
+    el.feeBack.addEventListener('click', backToFeeList);
+    bindMoney(el.fFee);
 
     el.list.addEventListener('click', onCardClick);
     el.list.addEventListener('keydown', onCardKey);
@@ -2313,7 +2387,7 @@
     cache();
     buildPlatformChips();
     buildStatusChips();
-    buildFeeChips();
+    buildFeeOptions();
     bind();
     state.items = load();
     if (migrated) { migrated = false; save(); }
