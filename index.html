@@ -49,7 +49,8 @@
     font-size:15px;
     line-height:1.45;
     -webkit-tap-highlight-color:transparent;
-    overflow-x:hidden;
+    /* iOS에서 position:sticky가 풀리지 않도록 hidden 대신 clip을 씁니다(스크롤 컨테이너를 만들지 않아요) */
+    overflow-x:clip;
   }
   body.locked{overflow:hidden}
   button{font-family:inherit;cursor:pointer;color:inherit}
@@ -58,13 +59,19 @@
   b,strong{font-weight:800}
 
   /* ---------- top bar ---------- */
-  .topbar{
+  /* 브랜드 줄 + 개수 칸 + 보기 탭을 한 덩어리로 묶어 화면 위에 고정합니다.
+     목록을 내려도 개수와 탭이 그대로 보여요. */
+  .hd{
     position:sticky;top:0;z-index:30;
-    padding:calc(var(--safe-t) + 10px) 0 8px;
-    background:rgba(255,246,249,.86);
+    background:rgba(255,246,249,.94);
     -webkit-backdrop-filter:saturate(180%) blur(14px);
     backdrop-filter:saturate(180%) blur(14px);
+    border-bottom:1px solid transparent;
+    transition:border-color .16s ease, box-shadow .16s ease;
   }
+  /* 목록이 밑으로 지나가기 시작하면 얇은 구분선과 그림자로 경계를 잡아 줍니다 */
+  .hd.is-stuck{border-bottom-color:#F4C7DA;box-shadow:0 8px 16px -16px rgba(122,60,84,.6)}
+  .topbar{padding:calc(var(--safe-t) + 6px) 0 5px;background:transparent}
   .topbar__in{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:520px;margin:0 auto;padding:0 16px}
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
   .brand__mark{width:36px;height:36px;border-radius:12px;background:linear-gradient(160deg,#F79CBB,#E5688F);display:grid;place-items:center;box-shadow:0 8px 16px -8px rgba(229,104,143,.55);flex:0 0 auto}
@@ -95,21 +102,24 @@
 
   /* ---------- layout ---------- */
   .wrap{max-width:520px;margin:0 auto;padding:0 16px calc(190px + var(--safe-b))}
+  .hd__body{max-width:520px;margin:0 auto;padding:0 16px 8px}
 
   /* ---------- summary ---------- */
-  .summary{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:13px;margin-top:4px}
-  .sumgrid{display:flex;gap:8px}
-  .sum{flex:1 1 0;min-width:0;border-radius:14px;background:#FDF3F7;padding:10px 11px 11px}
-  .sum__label{display:block;font-size:11.5px;font-weight:800;color:var(--ink3);letter-spacing:-.01em}
-  .sum__val{display:block;font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.2;margin-top:1px;font-variant-numeric:tabular-nums}
+  /* 예전의 큰 카드 대신 한 줄짜리 슬림 칸: 고정 영역이 목록을 덜 가리도록 높이를 줄였습니다 */
+  .summary{background:transparent;border:0;box-shadow:none;padding:0;margin:0 0 7px}
+  .sumgrid{display:flex;gap:6px}
+  .sum{flex:1 1 0;min-width:0;border-radius:11px;background:#FDF3F7;padding:4px 9px 5px;box-shadow:inset 0 0 0 1px rgba(247,220,231,.85)}
+  .sum__label{display:block;font-size:10.5px;font-weight:800;color:var(--ink3);letter-spacing:-.01em;line-height:1.3}
+  .sum__line{display:flex;align-items:baseline;gap:4px;min-width:0}
+  .sum__val{display:block;font-size:17px;font-weight:800;letter-spacing:-.03em;line-height:1.25;margin-top:0;font-variant-numeric:tabular-nums}
   .sum--settle{background:linear-gradient(160deg,#FFEFF5,#FFE1EB)}
   .sum--settle .sum__label{color:var(--pink-d)}
   .sum--settle .sum__val{color:var(--pink-d)}
-  .sum__amt{display:block;font-size:12px;font-weight:800;color:var(--pink-d);letter-spacing:-.03em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .sum__amt{display:block;font-size:10.5px;font-weight:800;color:var(--pink-d);letter-spacing:-.04em;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
   .sum--done{background:linear-gradient(160deg,#F6F1FE,#EDE6FB)}
   .sum--done .sum__label{color:#7A5FC4}
   .sum--done .sum__val{color:var(--lav-d)}
-  .sumbreak{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:11px 3px 0;padding-top:10px;border-top:1px dashed #F5DDE8;font-size:11.5px;font-weight:700;color:var(--ink2)}
+  .sumbreak{display:block;margin:5px 2px 0;padding-top:5px;border-top:1px dashed #F5DDE8;font-size:10.5px;font-weight:700;color:var(--ink2);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sumbreak b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 
   /* ---------- filters ---------- */
@@ -149,11 +159,11 @@
   .tab.is-on b{color:rgba(255,255,255,.78)}
 
   /* ---------- view tabs ---------- */
-  .viewtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#F4EDF1;border-radius:15px;padding:4px;margin-top:12px}
-  .viewtab{flex:1 1 0;min-width:0;height:40px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:800;color:#8A7580;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap}
+  .viewtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:#F4EDF1;border-radius:13px;padding:3px;margin-top:0}
+  .viewtab{flex:1 1 0;min-width:0;height:36px;border:0;border-radius:10px;background:transparent;font-size:13.5px;font-weight:800;color:#8A7580;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 3px;white-space:nowrap}
   .viewtab.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(122,60,84,.16)}
-  .viewtab svg{width:15px;height:15px;flex:0 0 auto}
-  .viewtab__n{font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;background:#F6DDE7;color:#8A6B78;line-height:1.5;font-variant-numeric:tabular-nums}
+  .viewtab svg{width:14px;height:14px;flex:0 0 auto}
+  .viewtab__n{font-size:10.5px;font-weight:800;padding:0 5px;border-radius:999px;background:#F6DDE7;color:#8A6B78;line-height:1.6;font-variant-numeric:tabular-nums}
   /* 리뷰 전 = 핑크, 리뷰 완료 = 라벤더: 지금 어느 목록을 보는지 색으로도 구분합니다 */
   .viewtab[data-view="pre"].is-on{background:#FFE8F0;color:#BE3A66;box-shadow:inset 0 0 0 1px rgba(190,58,102,.28), 0 1px 3px rgba(190,58,102,.2)}
   .viewtab[data-view="pre"].is-on .viewtab__n{background:#BE3A66;color:#fff}
@@ -438,19 +448,25 @@
   .toast__action{flex:0 0 auto;background:none;border:0;padding:4px 2px;color:#F7A6C6;font-size:13.5px;font-weight:800;white-space:nowrap}
 
   /* 보기 탭이 네 칸이라 좁은 화면에서는 두 줄(2×2)로 접어 넘치지 않게 합니다 */
+  /* 휴대폰에서는 탭을 두 줄로 접지 않고 한 줄에 네 칸으로: 고정 영역이 더 낮아집니다 */
   @media (max-width:479px){
-    .viewtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .viewtabs{gap:2px}
+    .viewtab{font-size:12.5px;gap:3px;padding:0 2px;letter-spacing:-.02em}
+    .viewtab svg{display:none}
+    .viewtab__n{font-size:10px;padding:0 4px}
+    .sum__label{font-size:10px}
+    .sum__amt{font-size:10px}
   }
   @media (max-width:379px){
-    .viewtab{font-size:13px;gap:4px}
+    .viewtab{font-size:12px;gap:3px}
     .viewtab svg{display:none}
-    .viewtab__n{font-size:10.5px;padding:1px 5px}
+    .viewtab__n{font-size:9.5px;padding:0 4px}
   }
   @media (max-width:339px){
-    .sum__amt{font-size:11px;letter-spacing:-.05em}
+    .sum__amt{font-size:9.5px;letter-spacing:-.05em}
   }
   @media (max-width:359px){
-    .sum__val{font-size:20px}
+    .sum__val{font-size:15.5px}
     .card{padding:8px 9px 9px}
     .money{gap:4px}
     .money__cell{padding:3px 6px;gap:4px}
@@ -467,6 +483,7 @@
 </head>
 <body>
 
+<header class="hd" id="hd">
 <div class="topbar">
   <div class="topbar__in">
     <div class="brand">
@@ -499,21 +516,23 @@
   </div>
 </div>
 
-<main class="wrap">
+<div class="hd__body">
   <section class="summary" aria-label="요약">
     <div class="sumgrid">
       <div class="sum">
         <span class="sum__label">진행중</span>
-        <span class="sum__val" id="sumProgress">0</span>
+        <span class="sum__line"><span class="sum__val" id="sumProgress">0</span></span>
       </div>
       <div class="sum sum--settle">
         <span class="sum__label">정산대기</span>
-        <span class="sum__val" id="sumSettle">0</span>
-        <span class="sum__amt" id="sumSettleAmt">0원</span>
+        <span class="sum__line">
+          <span class="sum__val" id="sumSettle">0</span>
+          <span class="sum__amt" id="sumSettleAmt">0원</span>
+        </span>
       </div>
       <div class="sum sum--done">
         <span class="sum__label">정산완료</span>
-        <span class="sum__val" id="sumDone">0</span>
+        <span class="sum__line"><span class="sum__val" id="sumDone">0</span></span>
       </div>
     </div>
     <div class="sumbreak" id="sumBreak" hidden></div>
@@ -537,7 +556,10 @@
       캘린더
     </button>
   </div>
+</div>
+</header>
 
+<main class="wrap">
   <section class="filters" id="filters" hidden>
     <div class="searchrow">
       <div class="search">
@@ -2734,6 +2756,7 @@
 
   /* ---------- events ---------- */
   function cache() {
+    el.hd = byId('hd');
     el.filters = byId('filters');
     el.tabs = byId('tabs');
     el.q = byId('q');
@@ -3032,6 +3055,15 @@
     state.selectedDate = today();
     setSyncStatus(sync.token && sync.gistId ? 'ok' : 'off');
     render();
+
+    /* 고정된 상단 영역 아래로 목록이 지나가기 시작하면 얇은 구분선을 켭니다 */
+    var onScroll = function () {
+      if (!el.hd) return;
+      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      el.hd.classList.toggle('is-stuck', y > 3);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
 
     /* 켜져 있으면 앱을 열 때 바로 최신 기록을 당겨옵니다. 앱으로 돌아오거나 포커스를 받을 때도 확인해요. */
     if (sync.token && sync.gistId) syncNow({ silent: true });
