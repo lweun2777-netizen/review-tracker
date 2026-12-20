@@ -63,9 +63,8 @@
      목록을 내려도 개수와 탭이 그대로 보여요. */
   .hd{
     position:sticky;top:0;z-index:30;
-    background:rgba(255,246,249,.94);
-    -webkit-backdrop-filter:saturate(180%) blur(14px);
-    backdrop-filter:saturate(180%) blur(14px);
+    /* 검색창까지 들어 있어 목록 카드가 비쳐 보이지 않도록 불투명 배경을 씁니다 */
+    background:var(--bg);
     border-bottom:1px solid transparent;
     transition:border-color .16s ease, box-shadow .16s ease;
   }
@@ -102,7 +101,10 @@
 
   /* ---------- layout ---------- */
   .wrap{max-width:520px;margin:0 auto;padding:0 16px calc(190px + var(--safe-b))}
-  .hd__body{max-width:520px;margin:0 auto;padding:0 16px 8px}
+  .hd__body{max-width:520px;margin:0 auto;padding:0 16px 7px}
+  /* 검색줄은 상단 고정 영역(.hd) 안에 있어 목록을 내려도 검색창·플랫폼 필터가 그대로 보입니다 */
+  .searchbar{margin-top:6px}
+  .searchbar[hidden]{display:none !important}
 
   /* ---------- summary ---------- */
   /* 예전의 큰 카드 대신 한 줄짜리 슬림 칸: 고정 영역이 목록을 덜 가리도록 높이를 줄였습니다 */
@@ -123,12 +125,12 @@
   .sumbreak b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 
   /* ---------- filters ---------- */
-  .filters{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+  .filters{margin-top:10px;display:flex;flex-direction:column;gap:10px}
   .searchrow{display:flex;gap:8px;align-items:center}
   .search{position:relative;flex:1 1 auto;min-width:0}
   .search > svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--ink3);pointer-events:none}
   .search input{
-    width:100%;height:46px;border-radius:14px;border:1px solid var(--line);background:#fff;
+    width:100%;height:44px;border-radius:14px;border:1px solid var(--line);background:#fff;
     padding:0 16px 0 36px;font-size:16px;font-weight:600;outline:none;
     -webkit-appearance:none;appearance:none;
   }
@@ -139,7 +141,7 @@
   .search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
   .search__clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:#FBEAF1;color:#8A7580;display:grid;place-items:center}
   select.select{
-    height:46px;border-radius:14px;border:1px solid var(--line);background-color:#fff;
+    height:44px;border-radius:14px;border:1px solid var(--line);background-color:#fff;
     padding:0 26px 0 11px;font-size:16px;font-weight:700;color:var(--ink2);
     -webkit-appearance:none;appearance:none;max-width:126px;flex:0 0 auto;outline:none;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A7580' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
@@ -556,11 +558,9 @@
       캘린더
     </button>
   </div>
-</div>
-</header>
 
-<main class="wrap">
-  <section class="filters" id="filters" hidden>
+  <!-- 검색창·플랫폼 필터: 스크롤해도 위에 고정되도록 sticky 헤더 안에 둡니다. 캘린더 보기·빈 목록에서는 숨깁니다 -->
+  <section class="searchbar" id="searchBar" aria-label="검색과 플랫폼 필터" hidden>
     <div class="searchrow">
       <div class="search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -575,6 +575,12 @@
         <option value="전체">전체 플랫폼</option>
       </select>
     </div>
+  </section>
+</div>
+</header>
+
+<main class="wrap">
+  <section class="filters" id="filters" hidden>
     <nav class="tabs" id="tabs" aria-label="상태 필터"></nav>
   </section>
 
@@ -707,18 +713,10 @@
         <div class="chips" id="statusChips" role="group" aria-label="상태 선택"></div>
       </div>
 
-      <div class="field">
-        <div class="fieldrow">
-          <label>
-            <span class="field__label">구매 날짜</span>
-            <input class="input" id="fPurchase" type="date">
-          </label>
-          <label>
-            <span class="field__label">등록일</span>
-            <input class="input" id="fCreated" type="date">
-          </label>
-        </div>
-      </div>
+      <label class="field">
+        <span class="field__label">구매 날짜</span>
+        <input class="input" id="fPurchase" type="date">
+      </label>
 
       <!-- 리뷰완료(정산대기)·완료 항목만 보이는 날짜 칸. 순서가 맨 앞으로 튄 항목의 날짜를 직접 고칠 수 있습니다 -->
       <div class="field" id="reviewFields" hidden>
@@ -1269,6 +1267,7 @@
     var listMode = state.view !== 'calendar';
 
     el.viewTabs.hidden = false;
+    el.searchBar.hidden = !hasItems || !listMode;
     el.filters.hidden = !hasItems || !listMode;
     el.list.hidden = !hasItems || !listMode;
     el.calendar.hidden = listMode;
@@ -1287,6 +1286,8 @@
         return;
       }
       renderTabs();
+      /* 상태 필터 탭이 없는 보기(리뷰 완료·정산완료)에서는 빈 자리가 남지 않게 칸을 접습니다 */
+      el.filters.hidden = el.tabs.hidden;
       renderPlatformSelect();
       renderList();
     } else {
@@ -1946,7 +1947,7 @@
     setFee(it ? it.reviewFee : 0);
     el.fMemo.value = it ? it.memo : '';
     el.fPurchase.value = it ? it.purchaseDate : today();
-    el.fCreated.value = it ? it.createdAt : today();
+    /* 등록일은 화면에서 뺐습니다(새 항목은 저장할 때 오늘 날짜, 기존 항목은 저장된 값 그대로 유지) */
 
     var p = it ? it.platform : '';
     if (p && PLATFORMS.indexOf(p) === -1) {
@@ -1992,7 +1993,6 @@
       seller: el.fSeller.value.trim(),
       status: formStatus,
       purchaseDate: el.fPurchase.value || today(),
-      createdAt: el.fCreated.value || today(),
       memo: el.fMemo.value.trim()
     };
 
@@ -2044,7 +2044,7 @@
 
         it.status = data.status;
         it.purchaseDate = data.purchaseDate;
-        it.createdAt = data.createdAt;
+        /* 등록일(it.createdAt)은 예전 값을 그대로 둡니다 */
         it.memo = data.memo;
         it.updatedAt = Date.now();
       }
@@ -2053,7 +2053,7 @@
       var made = normalize({
         id: uid(), name: data.name, productPrice: data.productPrice, reviewFee: data.reviewFee,
         platform: data.platform, seller: data.seller, status: data.status,
-        purchaseDate: data.purchaseDate, createdAt: data.createdAt, memo: data.memo,
+        purchaseDate: data.purchaseDate, createdAt: today(), memo: data.memo,
         ts: madeNow, updatedAt: madeNow,
         reviewedAt: (data.status === '정산대기' || data.status === '완료') ? dateMsWithBase(el.fReviewed.value, madeNow) : 0,
         settledAt: data.status === '완료' ? dateMsWithBase(el.fSettled.value, madeNow) : 0
@@ -2757,6 +2757,7 @@
   /* ---------- events ---------- */
   function cache() {
     el.hd = byId('hd');
+    el.searchBar = byId('searchBar');
     el.filters = byId('filters');
     el.tabs = byId('tabs');
     el.q = byId('q');
@@ -2795,7 +2796,6 @@
     el.feeBack = byId('feeBack');
     el.fMemo = byId('fMemo');
     el.fPurchase = byId('fPurchase');
-    el.fCreated = byId('fCreated');
     el.reviewFields = byId('reviewFields');
     el.reviewRow = byId('reviewRow');
     el.fReviewed = byId('fReviewed');
